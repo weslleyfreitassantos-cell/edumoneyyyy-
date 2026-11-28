@@ -304,6 +304,7 @@ export default {
               phone: input.phone ?? null,
               email: input.email ?? null,
               logo_url: input.logoUrl ?? null,
+              plan: "PROFESSIONAL",
               active: true,
             })
             .select("id")
