@@ -488,3 +488,9 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/send-school-email/deno.json"
 entrypoint = "./functions/send-school-email/index.ts"
+
+[functions.update-current-profile-email]
+enabled = true
+verify_jwt = true
+import_map = "./functions/update-current-profile-email/deno.json"
+entrypoint = "./functions/update-current-profile-email/index.ts"
