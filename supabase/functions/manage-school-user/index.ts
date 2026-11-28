@@ -59,6 +59,7 @@ const editableRoleSchema = z.enum([
   "TEACHER",
   "STUDENT",
   "GUARDIAN",
+  "PSYCHOLOGIST",
 ]);
 
 const requestSchema = z.discriminatedUnion("action", [
@@ -67,6 +68,7 @@ const requestSchema = z.discriminatedUnion("action", [
     institutionId: z.guid(),
     membershipId: z.guid(),
     fullName: z.string().trim().min(3).max(120).optional(),
+    email: z.string().trim().toLowerCase().email().optional(),
     role: editableRoleSchema.optional(),
     password: z.string().min(8).max(72).optional(),
   }).strict(),
@@ -401,6 +403,7 @@ async function handleUpdate(
       studentActive,
       hasPassword: input.password !== undefined,
       hasFullName: input.fullName !== undefined,
+      hasEmail: input.email !== undefined,
       hasRole: input.role !== undefined,
     },
   );
@@ -431,7 +434,7 @@ async function handleUpdate(
     throw errorByCode[authorizationDecision.code!];
   }
 
-  if (!input.fullName && !input.role && !input.password) {
+  if (!input.fullName && !input.email && !input.role && !input.password) {
     throw new ManageSchoolUserError({
       status: 400,
       code: "EMPTY_UPDATE",
@@ -445,6 +448,52 @@ async function handleUpdate(
       .update({ full_name: input.fullName })
       .eq("id", membership.profile_id);
     if (error) throw error;
+  }
+
+  if (input.email) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const { data: currentProfile, error: currentProfileError } = await ctx.supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("id", membership.profile_id)
+      .maybeSingle();
+    if (currentProfileError) throw currentProfileError;
+
+    const currentEmail = currentProfile?.email?.trim().toLowerCase() ?? "";
+    if (normalizedEmail !== currentEmail) {
+      const { data: existingProfiles, error: existingProfilesError } = await ctx.supabaseAdmin
+        .from("profiles")
+        .select("id, email")
+        .eq("email", normalizedEmail)
+        .neq("id", membership.profile_id)
+        .limit(10);
+      if (existingProfilesError) throw existingProfilesError;
+      if ((existingProfiles ?? []).some((profile) => profile.email?.trim().toLowerCase() === normalizedEmail)) {
+        throw new ManageSchoolUserError({
+          status: 409,
+          code: "EMAIL_ALREADY_IN_USE",
+          message: "Este e-mail ja esta cadastrado.",
+        });
+      }
+
+      const { error: authError } = await ctx.supabaseAdmin.auth.admin.updateUserById(
+        membership.profile_id,
+        { email: normalizedEmail, email_confirm: true },
+      );
+      if (authError) {
+        throw new ManageSchoolUserError({
+          status: 422,
+          code: "EMAIL_UPDATE_FAILED",
+          message: "Nao foi possivel alterar o e-mail de acesso.",
+        });
+      }
+    }
+
+    const { error: profileEmailError } = await ctx.supabaseAdmin
+      .from("profiles")
+      .update({ email: normalizedEmail })
+      .eq("id", membership.profile_id);
+    if (profileEmailError) throw profileEmailError;
   }
 
   if (input.role) {
