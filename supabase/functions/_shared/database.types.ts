@@ -466,6 +466,7 @@ export type Database = {
           logo_url: string | null
           name: string
           phone: string | null
+          plan: Database["public"]["Enums"]["institution_plan"]
           primary_color: string | null
           secondary_color: string | null
           subdomain: string | null
@@ -485,6 +486,7 @@ export type Database = {
           logo_url?: string | null
           name: string
           phone?: string | null
+          plan?: Database["public"]["Enums"]["institution_plan"]
           primary_color?: string | null
           secondary_color?: string | null
           subdomain?: string | null
@@ -504,6 +506,7 @@ export type Database = {
           logo_url?: string | null
           name?: string
           phone?: string | null
+          plan?: Database["public"]["Enums"]["institution_plan"]
           primary_color?: string | null
           secondary_color?: string | null
           subdomain?: string | null
@@ -1077,6 +1080,7 @@ export type Database = {
       }
     }
     Enums: {
+      institution_plan: "BASIC" | "PROFESSIONAL"
       platform_role: "USER" | "SUPER_ADMIN"
       user_role:
         | "ADMIN"
