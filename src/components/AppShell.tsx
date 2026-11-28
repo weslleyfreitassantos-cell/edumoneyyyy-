@@ -362,6 +362,7 @@ export default function AppShell({
     removeProfileAvatar,
     updateSelfRegistration,
     updatePassword,
+    updateProfileEmail,
   } =
     useAuthProfileActions();
   const institutionContext = useInstitution();
@@ -809,6 +810,7 @@ export default function AppShell({
           onRemoveProfileAvatar={removeProfileAvatar}
           onUpdateSelfRegistration={updateSelfRegistration}
           onUpdatePassword={updatePassword}
+          onUpdateProfileEmail={updateProfileEmail}
           theme={theme}
           onToggleTheme={toggleTheme}
           mobileMenuButtonRef={
