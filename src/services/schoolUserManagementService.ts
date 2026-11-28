@@ -12,7 +12,6 @@ export interface UpdateSchoolUserPayload {
   institutionId: string;
   membershipId: string;
   fullName?: string;
-  email?: string;
   role?: CurrentDatabaseRole;
   password?: string;
 }

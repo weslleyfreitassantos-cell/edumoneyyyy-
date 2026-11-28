@@ -585,7 +585,6 @@ function SchoolUserEditDialog({
   onClose: () => void;
   onSubmit: (input: {
     fullName: string;
-    email: string;
     role: EditableSchoolRole;
     password: string;
   }) => void;
@@ -596,7 +595,6 @@ function SchoolUserEditDialog({
   const [fullName, setFullName] = useState(
     user.profile?.full_name ?? '',
   );
-  const [email, setEmail] = useState(user.profile?.email ?? '');
   const [role, setRole] = useState<EditableSchoolRole>(user.role);
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -611,7 +609,6 @@ function SchoolUserEditDialog({
     setPasswordError(null);
     onSubmit({
       fullName,
-      email,
       role,
       password: trimmedPassword,
     });
@@ -664,14 +661,6 @@ function SchoolUserEditDialog({
               }
               className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
-          </div>
-
-          <div>
-            <label htmlFor="school-user-email" className="text-sm font-semibold text-gray-700 dark:text-slate-200">
-              E-mail de acesso
-            </label>
-            <input id="school-user-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Este e-mail sera usado como login.</p>
           </div>
 
           <div>
@@ -1044,7 +1033,6 @@ export default function SchoolUsersTab({
 
   function handleEditSubmit(input: {
     fullName: string;
-    email: string;
     role: EditableSchoolRole;
     password: string;
   }) {
@@ -1053,17 +1041,14 @@ export default function SchoolUsersTab({
     }
 
     const fullName = input.fullName.trim();
-    const email = input.email.trim().toLowerCase();
     const password = input.password.trim();
     const originalName = editingUser.profile?.full_name ?? '';
-    const originalEmail = editingUser.profile?.email?.trim().toLowerCase() ?? '';
 
     const hasNameChanged = fullName !== '' && fullName !== originalName;
-    const hasEmailChanged = email !== '' && email !== originalEmail;
     const hasRoleChanged = input.role !== editingUser.role;
     const hasPassword = Boolean(password);
 
-    if (!hasNameChanged && !hasEmailChanged && !hasRoleChanged && !hasPassword) {
+    if (!hasNameChanged && !hasRoleChanged && !hasPassword) {
       setFeedback({
         type: 'error',
         message: 'Nenhum dado foi alterado.',
@@ -1078,7 +1063,6 @@ export default function SchoolUsersTab({
         institutionId,
         membershipId: editingUser.id,
         ...(hasNameChanged ? { fullName } : {}),
-        ...(hasEmailChanged ? { email } : {}),
         ...(hasRoleChanged ? { role: input.role } : {}),
         ...(hasPassword ? { password } : {}),
       },
