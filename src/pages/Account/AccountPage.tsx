@@ -22,7 +22,7 @@ import {
   type SelectInstitutionResult,
 } from '../../contexts/InstitutionContext';
 import { AdminInstitutionSubdomainSection } from '../../components/account/AdminInstitutionSubdomainSection';
-import ProfileHeroAvatar from '../../components/ProfileHeroAvatar';
+import ProfileHeroAvatar, { getProfileHeroHeadingStyle } from '../../components/ProfileHeroAvatar';
 import {
   useCreateInstitution,
   useDeleteInstitution,
@@ -418,13 +418,13 @@ export default function AccountPage() {
   return (
     <div className="w-full">
       <div className="w-full space-y-6">
-        <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#005bbf] to-[#1a73e8] p-6 text-white shadow-sm">
-          <div className="flex items-center justify-between gap-4">
+        <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#005bbf] to-[#1a73e8] p-4 text-white shadow-sm sm:p-6">
+          <div className="flex items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/75">
                 Área administrativa
               </p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight">
+              <h1 className="mt-2 max-w-full break-words text-2xl font-bold tracking-tight sm:text-3xl" style={getProfileHeroHeadingStyle(profileName)}>
                 Olá, {firstName}!
               </h1>
             </div>

@@ -25,7 +25,7 @@ import { useSchoolSetupReadiness } from '../../../hooks/useSchoolSetupReadiness'
 import SchoolSetupProgress from '../../../components/academic/SchoolSetupProgress';
 import DirectorAcademicPanorama from '../../../components/dashboard/DirectorAcademicPanorama';
 import SecretariatOperationsPanel from '../../../components/dashboard/SecretariatOperationsPanel';
-import ProfileHeroAvatar from '../../../components/ProfileHeroAvatar';
+import ProfileHeroAvatar, { getProfileHeroHeadingStyle } from '../../../components/ProfileHeroAvatar';
 import type { AdminModuleId } from '../adminNavigation';
 import { getUserFacingErrorMessage } from '../../../lib/userFacingError';
 import { canManageAcademicStructure } from '../../../lib/permissions';
@@ -340,13 +340,13 @@ export default function AdminOverviewTab({
 
   return (
     <div className="min-w-0 space-y-6">
-      <section className="overflow-hidden rounded-2xl p-6 shadow-sm" style={welcomeStyle}>
-        <div className="flex items-center justify-between gap-4">
+      <section className="overflow-hidden rounded-2xl p-4 shadow-sm sm:p-6" style={welcomeStyle}>
+        <div className="flex items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.2em] opacity-75">
               {areaLabel}
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight" style={{ color: welcomeText }}>
+            <h1 className="mt-2 max-w-full break-words text-2xl font-bold tracking-tight sm:text-3xl" style={{ ...getProfileHeroHeadingStyle(profileName), color: welcomeText }}>
               Olá, {firstName}!
             </h1>
           </div>
