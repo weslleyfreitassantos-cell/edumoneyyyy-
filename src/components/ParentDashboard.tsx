@@ -326,7 +326,7 @@ export default function ParentDashboard() {
         className="overflow-hidden rounded-2xl p-4 text-white shadow-sm sm:p-6"
         style={{ backgroundImage: 'linear-gradient(110deg, var(--brand-primary, #005bbf), var(--brand-secondary, #1a73e8))' }}
       >
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center md:gap-6">
+        <div className="flex items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/75">
               Área do responsável
