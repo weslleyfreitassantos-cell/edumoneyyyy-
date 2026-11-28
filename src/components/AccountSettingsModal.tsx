@@ -67,7 +67,7 @@ const focusableSelector = [
 
 function getOperationErrorMessage(
   error: unknown,
-  operation: 'name' | 'password' | 'registration',
+  operation: 'name' | 'email' | 'password' | 'registration',
 ): string {
   if (
     error &&
@@ -80,6 +80,12 @@ function getOperationErrorMessage(
 
   if (operation === 'registration') {
     return 'Não foi possível atualizar seu cadastro.';
+  }
+
+  if (operation === 'email') {
+    return error instanceof ProfileServiceError && error.code === 'EMAIL_ALREADY_EXISTS'
+      ? 'Este e-mail já está cadastrado.'
+      : 'Não foi possível atualizar seu e-mail.';
   }
 
   if (
@@ -647,7 +653,11 @@ export default function AccountSettingsModal({
       setError(
         getOperationErrorMessage(
           updateError,
-          pending.shouldUpdateSelfRegistration ? 'registration' : 'name',
+          pending.shouldUpdateEmail
+            ? 'email'
+            : pending.shouldUpdateSelfRegistration
+              ? 'registration'
+              : 'name',
         ),
       );
     } finally {

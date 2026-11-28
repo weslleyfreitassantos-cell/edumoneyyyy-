@@ -21,6 +21,7 @@ export type ProfileServiceErrorCode =
   | 'PROFILE_UPDATE_FAILED'
   | 'PASSWORD_UPDATE_FAILED'
   | 'INVALID_EMAIL'
+  | 'EMAIL_ALREADY_EXISTS'
   | 'EMAIL_UPDATE_FAILED'
   | 'AVATAR_STORAGE_FAILED'
   | 'AVATAR_PROFILE_UPDATE_FAILED'
@@ -404,8 +405,13 @@ export async function updateCurrentProfileEmail(email: string): Promise<void> {
     throw new ProfileServiceError('INVALID_EMAIL', 'E-mail inválido.');
   }
 
-  const { error } = await supabase.auth.updateUser({ email: normalizedEmail });
-  if (error) {
-    throw new ProfileServiceError('EMAIL_UPDATE_FAILED', 'Não foi possível atualizar o e-mail.');
+  const { data, error } = await supabase.functions.invoke('update-current-profile-email', {
+    body: { email: normalizedEmail },
+  });
+  if (error || !data?.success) {
+    throw new ProfileServiceError(
+      data?.code === 'EMAIL_ALREADY_EXISTS' ? 'EMAIL_ALREADY_EXISTS' : 'EMAIL_UPDATE_FAILED',
+      data?.message ?? 'Não foi possível atualizar o e-mail.',
+    );
   }
 }
