@@ -23,6 +23,7 @@ const edgeFunctions = [
   'delete-client-account',
   'invite-school-user',
   'send-school-email',
+  'update-current-profile-email',
   'update-client-admin-password',
   'camera-gateway',
 ];
