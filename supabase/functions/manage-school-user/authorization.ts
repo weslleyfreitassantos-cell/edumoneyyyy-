@@ -14,6 +14,7 @@ export interface UpdateAuthorizationInput {
   studentActive: boolean | null | undefined;
   hasPassword: boolean;
   hasFullName: boolean;
+  hasEmail: boolean;
   hasRole: boolean;
 }
 
@@ -138,7 +139,8 @@ export function getUpdateAuthorizationDecision(
 ): UpdateAuthorizationDecision {
   if (input.targetRole === "PSYCHOLOGIST" && !authorization.isSuperAdmin) {
     const canRenamePsychologist =
-      input.hasFullName === true &&
+      (input.hasFullName === true || input.hasEmail === true) &&
+      input.hasEmail !== true &&
       input.hasPassword !== true &&
       input.hasRole !== true &&
       input.targetMembershipActive === true &&
