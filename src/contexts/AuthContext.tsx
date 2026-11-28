@@ -26,6 +26,7 @@ import {
   updateCurrentProfileAvatar,
   updateCurrentPassword,
   updateCurrentProfile,
+  updateCurrentProfileEmail,
 } from '../services/profileService';
 import {
   selfRegistrationService,
@@ -57,6 +58,7 @@ interface AuthProfileActionsContextType {
   removeProfileAvatar: () => Promise<void>;
   updateSelfRegistration: (input: SelfRegistrationUpdate) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
+  updateProfileEmail?: (email: string) => Promise<void>;
 }
 
 interface ProfileRequest {
@@ -585,6 +587,11 @@ export function AuthProvider({
     [],
   );
 
+  const updateProfileEmail = useCallback(async (email: string) => {
+    await updateCurrentProfileEmail(email);
+    await synchronizeSession(userRef.current);
+  }, [synchronizeSession]);
+
   const updateProfileAvatar = useCallback(
     async (file: File): Promise<void> => {
       const currentProfile = profileRef.current;
@@ -728,6 +735,7 @@ export function AuthProvider({
           removeProfileAvatar,
           updateSelfRegistration,
           updatePassword,
+          updateProfileEmail,
         }}
       >
         {children}

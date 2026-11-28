@@ -36,6 +36,7 @@ interface HeaderProps {
   onRemoveProfileAvatar?: () => Promise<void>;
   onUpdateSelfRegistration?: (input: SelfRegistrationUpdate) => Promise<void>;
   onUpdatePassword: (newPassword: string) => Promise<void>;
+  onUpdateProfileEmail?: (email: string) => Promise<void>;
   theme: ThemePreference;
   onToggleTheme: () => void;
   mobileMenuButtonRef?: RefObject<HTMLButtonElement | null>;
@@ -58,6 +59,7 @@ export default function Header({
   onRemoveProfileAvatar = async () => undefined,
   onUpdateSelfRegistration = async () => undefined,
   onUpdatePassword,
+  onUpdateProfileEmail = async () => undefined,
   theme,
   onToggleTheme,
   mobileMenuButtonRef,
@@ -350,6 +352,7 @@ export default function Header({
           onRemoveAvatar={onRemoveProfileAvatar}
           onUpdateSelfRegistration={onUpdateSelfRegistration}
           onUpdatePassword={onUpdatePassword}
+          onUpdateEmail={onUpdateProfileEmail}
           onSuccess={setAccountFeedback}
           currentRole={currentUser.role}
         />

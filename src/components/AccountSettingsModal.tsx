@@ -54,6 +54,7 @@ interface AccountSettingsModalProps {
   onRemoveAvatar?: () => Promise<void>;
   onUpdateSelfRegistration: (input: SelfRegistrationUpdate) => Promise<void>;
   onUpdatePassword: (newPassword: string) => Promise<void>;
+  onUpdateEmail?: (email: string) => Promise<void>;
   onSuccess: (message: string) => void;
   currentRole: User['role'];
 }
@@ -132,7 +133,9 @@ const textareaClass =
 
 interface PendingAccountSave {
   normalizedName: string;
+  normalizedEmail: string;
   shouldUpdateName: boolean;
+  shouldUpdateEmail: boolean;
   shouldUpdatePassword: boolean;
   shouldUpdateSelfRegistration: boolean;
   password: string;
@@ -295,6 +298,7 @@ export default function AccountSettingsModal({
   onRemoveAvatar = async () => undefined,
   onUpdateSelfRegistration,
   onUpdatePassword,
+  onUpdateEmail = async () => undefined,
   onSuccess,
   currentRole,
 }: AccountSettingsModalProps) {
@@ -304,6 +308,7 @@ export default function AccountSettingsModal({
   const dialogRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
   const [fullName, setFullName] = useState(currentName);
+  const [accountEmail, setAccountEmail] = useState(email);
   const [phone, setPhone] = useState('');
   const [selfRegistration, setSelfRegistration] =
     useState<SelfRegistrationData | null>(null);
@@ -329,6 +334,7 @@ export default function AccountSettingsModal({
 
   const isSelfRegistration =
     currentRole === 'student' || currentRole === 'parent';
+  const canEditEmail = currentRole === 'director';
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -614,6 +620,10 @@ export default function AccountSettingsModal({
         }
       }
 
+      if (pending.shouldUpdateEmail) {
+        await onUpdateEmail(pending.normalizedEmail);
+      }
+
       setNewPassword('');
       setPasswordConfirmation('');
       const profileUpdated = isSelfRegistration
@@ -690,11 +700,13 @@ export default function AccountSettingsModal({
 
     const shouldUpdateName = normalizedName !== normalizeStudentFullName(currentName);
     const shouldUpdatePassword = result.data.newPassword.length > 0;
+    const normalizedEmail = accountEmail.trim().toLowerCase();
+    const shouldUpdateEmail = canEditEmail && normalizedEmail !== email.trim().toLowerCase();
     const currentSelfRegistrationSnapshot = selfRegistration
       ? JSON.stringify({
           profile: {
             fullName: normalizedName,
-            email: selfRegistration.profile.email,
+              email: selfRegistration.profile.email,
             phone: normalizedPhone,
           },
           student: selfRegistration.role === 'STUDENT' && normalizedStudent
@@ -707,7 +719,7 @@ export default function AccountSettingsModal({
       Boolean(selfRegistration) &&
       currentSelfRegistrationSnapshot !== initialSelfRegistrationRef.current;
 
-    if (!shouldUpdateName && !shouldUpdatePassword && !shouldUpdateSelfRegistration) {
+    if (!shouldUpdateName && !shouldUpdatePassword && !shouldUpdateSelfRegistration && !shouldUpdateEmail) {
       setError('Altere o nome ou informe uma nova senha.');
       return;
     }
@@ -733,6 +745,8 @@ export default function AccountSettingsModal({
         }
         setPendingAccountSave({
           normalizedName,
+        normalizedEmail,
+        shouldUpdateEmail,
           shouldUpdateName,
           shouldUpdatePassword,
           shouldUpdateSelfRegistration: true,
@@ -745,6 +759,8 @@ export default function AccountSettingsModal({
 
       await commitAccountSave({
         normalizedName,
+        normalizedEmail,
+        shouldUpdateEmail,
         shouldUpdateName,
         shouldUpdatePassword,
         shouldUpdateSelfRegistration: true,
@@ -756,6 +772,8 @@ export default function AccountSettingsModal({
 
     await commitAccountSave({
       normalizedName,
+      normalizedEmail,
+      shouldUpdateEmail,
       shouldUpdateName,
       shouldUpdatePassword,
       shouldUpdateSelfRegistration: false,
@@ -1009,10 +1027,11 @@ export default function AccountSettingsModal({
             <input
               id={`${titleId}-email`}
               type="email"
-              value={email}
-              readOnly
-              aria-readonly="true"
-              className="mt-1 h-11 w-full cursor-not-allowed rounded-lg border border-[#d8deea] bg-[#f3f6fb] px-3 text-sm text-[#667085] outline-none dark:border-[#334155] dark:bg-[#111827] dark:text-[#94a3b8]"
+              value={accountEmail}
+              onChange={(event) => setAccountEmail(event.target.value)}
+              readOnly={!canEditEmail}
+              aria-readonly={!canEditEmail}
+              className={canEditEmail ? inputClass : 'mt-1 h-11 w-full cursor-not-allowed rounded-lg border border-[#d8deea] bg-[#f3f6fb] px-3 text-sm text-[#667085] outline-none dark:border-[#334155] dark:bg-[#111827] dark:text-[#94a3b8]'}
             />
           </div>
 

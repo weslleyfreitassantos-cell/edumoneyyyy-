@@ -20,6 +20,8 @@ export type ProfileServiceErrorCode =
   | 'SESSION_EXPIRED'
   | 'PROFILE_UPDATE_FAILED'
   | 'PASSWORD_UPDATE_FAILED'
+  | 'INVALID_EMAIL'
+  | 'EMAIL_UPDATE_FAILED'
   | 'AVATAR_STORAGE_FAILED'
   | 'AVATAR_PROFILE_UPDATE_FAILED'
   | 'AVATAR_SIGNED_URL_FAILED';
@@ -393,5 +395,17 @@ export async function updateCurrentPassword(
         : 'PASSWORD_UPDATE_FAILED',
       'Não foi possível alterar a senha.',
     );
+  }
+}
+
+export async function updateCurrentProfileEmail(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !normalizedEmail.includes('@')) {
+    throw new ProfileServiceError('INVALID_EMAIL', 'E-mail inválido.');
+  }
+
+  const { error } = await supabase.auth.updateUser({ email: normalizedEmail });
+  if (error) {
+    throw new ProfileServiceError('EMAIL_UPDATE_FAILED', 'Não foi possível atualizar o e-mail.');
   }
 }
