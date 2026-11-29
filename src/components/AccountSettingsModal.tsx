@@ -42,6 +42,7 @@ import {
   exportCurrentUserData,
 } from '../services/privacyService';
 import type { User } from '../types';
+import { PhoneInput, normalizePhoneInput } from './PhoneInput';
 
 interface AccountSettingsModalProps {
   currentName: string;
@@ -694,7 +695,7 @@ export default function AccountSettingsModal({
     }
 
     let normalizedName: string;
-    let normalizedPhone = phone.trim();
+    let normalizedPhone = normalizePhoneInput(phone);
     let normalizedStudent: StudentSelfRegistration['student'] | null = null;
 
     try {
@@ -996,15 +997,12 @@ export default function AccountSettingsModal({
                 >
                   Telefone{selfRegistration?.role === 'STUDENT' && !selfRegistration.selfRegistrationConfirmed && <RequiredMark />}
                 </label>
-                <input
+                <PhoneInput
                   id={`${titleId}-phone`}
-                  type="tel"
                   value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
+                  onChange={setPhone}
                   disabled={isSaving || isLoadingRegistration}
                   aria-required={selfRegistration?.role === 'STUDENT' && !selfRegistration.selfRegistrationConfirmed}
-                  autoComplete="tel"
-                  maxLength={40}
                   className={inputClass}
                 />
               </div>
