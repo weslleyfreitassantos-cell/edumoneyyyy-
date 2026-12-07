@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import EnglishExerciseCard from './EnglishExerciseCard';
@@ -9,6 +9,7 @@ const originalSpeechSynthesis = Object.getOwnPropertyDescriptor(window, 'speechS
 
 afterEach(() => {
   cleanup();
+  window.localStorage.removeItem('tec-escola:tec-idiomas:audio-auto-play:v1');
   vi.unstubAllGlobals();
   if (originalSpeechSynthesis) Object.defineProperty(window, 'speechSynthesis', originalSpeechSynthesis);
   else Reflect.deleteProperty(window, 'speechSynthesis');
@@ -133,6 +134,29 @@ describe('EnglishExerciseCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Parar áudio' }));
     expect(synthesis.cancel).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('button', { name: 'Parar áudio' })).toBeNull();
+  });
+
+  it('keeps autoplay opt-in and starts speech only after the learner enables it', async () => {
+    class MockUtterance {
+      lang = '';
+      rate = 1;
+      voice = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor(readonly text: string) {}
+    }
+    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [] };
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis });
+    const exercise: EnglishExercise = {
+      id: 'auto-audio', position: 1, type: 'LISTENING', instruction: 'Ouça.', prompt: 'O que você ouviu?',
+      options: [], word_bank: [], left_items: [], right_items: [], audio_text: 'Good morning.',
+    };
+    render(<EnglishExerciseCard exercise={exercise} resetToken={0} onSubmit={vi.fn()} />);
+    expect(synthesis.speak).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Reproduzir automaticamente'));
+    await waitFor(() => expect(synthesis.speak).toHaveBeenCalledOnce());
+    expect(window.localStorage.getItem('tec-escola:tec-idiomas:audio-auto-play:v1')).toBe('true');
   });
 
   it.each(['MULTIPLE_CHOICE', 'FILL_BLANK', 'WORD_ORDER', 'MATCHING', 'TRANSLATION', 'LISTENING', 'SPEAKING'] as const)(

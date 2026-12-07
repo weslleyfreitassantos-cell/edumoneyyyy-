@@ -19,11 +19,12 @@ import {
 } from '../../lib/tecIdiomasPlacement';
 import EnglishExerciseCard from './EnglishExerciseCard';
 import LanguageCourseSwitcher from './LanguageCourseSwitcher';
-import { tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLessonSession, type EnglishLessonSummary } from '../../services/tecEnglishService';
+import TecLanguageVocabularyPanel from './TecLanguageVocabularyPanel';
+import { tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
 import type { TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
-type Screen = 'map' | 'intro' | 'lesson' | 'result';
+type Screen = 'map' | 'intro' | 'lesson' | 'result' | 'review';
 type PlacementMode = 'WELCOME' | 'QUESTION' | 'FEEDBACK' | 'RESULT' | 'CLOSED';
 
 interface PlacementFlow {
@@ -149,7 +150,11 @@ export default function EnglishLearningPage() {
   const { profile } = useAuth();
   const { currentInstitutionId } = useInstitution();
   const [courseMap, setCourseMap] = useState<EnglishCourseMap | null>(null);
+  const [learningHome, setLearningHome] = useState<EnglishLearningHome | null>(null);
+  const [learningHomeStatus, setLearningHomeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [session, setSession] = useState<EnglishLessonSession | null>(null);
+  const [skillReview, setSkillReview] = useState<EnglishSkillReview | null>(null);
+  const [skillReviewResult, setSkillReviewResult] = useState<EnglishSkillReviewResult | null>(null);
   const [answerResult, setAnswerResult] = useState<EnglishAnswerResult | null>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<TecLanguageLocale>('en-US');
   const [placementFlow, setPlacementFlow] = useState<PlacementFlow | null>(null);
@@ -163,7 +168,9 @@ export default function EnglishLearningPage() {
   const [resetToken, setResetToken] = useState(0);
   const [pageError, setPageError] = useState('');
   const pendingAnswer = useRef<{ fingerprint: string; key: string } | null>(null);
+  const pendingReviewAnswer = useRef<{ fingerprint: string; key: string } | null>(null);
   const mapRequestGeneration = useRef(0);
+  const learningHomeRequestGeneration = useRef(0);
   const profileId = profile?.id;
   const currentPlacementKey = profileId && currentInstitutionId
     ? placementStorageKey(profileId, currentInstitutionId, selectedLanguage)
@@ -249,13 +256,36 @@ export default function EnglishLearningPage() {
     return () => { active = false; };
   }, [currentInstitutionId, currentPlacementKey, selectedLanguage]);
 
+  const refreshLearningHome = useCallback(async () => {
+    const requestGeneration = ++learningHomeRequestGeneration.current;
+    if (!currentInstitutionId) {
+      setLearningHome(null);
+      setLearningHomeStatus('error');
+      return;
+    }
+    setLearningHomeStatus('loading');
+    setLearningHome(null);
+    try {
+      const home = await tecEnglishService.getLearningHome(currentInstitutionId);
+      if (requestGeneration !== learningHomeRequestGeneration.current) return;
+      setLearningHome(home);
+      setLearningHomeStatus('ready');
+    } catch {
+      if (requestGeneration !== learningHomeRequestGeneration.current) return;
+      setLearningHome(null);
+      setLearningHomeStatus('error');
+    }
+  }, [currentInstitutionId]);
+
   const refreshMap = useCallback(async (forceRefresh = false) => {
     const requestGeneration = ++mapRequestGeneration.current;
     if (!currentInstitutionId) {
       setCourseMap(null);
+      setLearningHome(null);
       setLoading(false);
       return;
     }
+    void refreshLearningHome();
     const mapCacheScope = `${currentInstitutionId}:${profileId ?? 'anonymous'}`;
     const cachedMap = forceRefresh ? null : tecEnglishService.getCachedMap(mapCacheScope);
     const applyMap = (map: EnglishCourseMap) => {
@@ -297,7 +327,7 @@ export default function EnglishLearningPage() {
     } finally {
       if (requestGeneration === mapRequestGeneration.current) setLoading(false);
     }
-  }, [currentInstitutionId, profileId]);
+  }, [currentInstitutionId, profileId, refreshLearningHome]);
 
   useEffect(() => {
     setScreen('map');
@@ -605,6 +635,51 @@ export default function EnglishLearningPage() {
     }
   }
 
+  async function startSkillReview(skillCode: string) {
+    if (!currentInstitutionId) return;
+    setPageError('');
+    setSubmitting(true);
+    try {
+      const review = await tecEnglishService.startSkillReview(currentInstitutionId, skillCode);
+      setSkillReview(review);
+      setSkillReviewResult(null);
+      pendingReviewAnswer.current = null;
+      setResetToken((value) => value + 1);
+      setScreen('review');
+    } catch (error) {
+      setPageError(error instanceof Error && error.message.includes('TEC_ENGLISH_REVIEW_CONTENT_UNAVAILABLE')
+        ? 'Ainda não há uma atividade publicada para esta revisão.'
+        : 'Não foi possível iniciar a revisão agora.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submitSkillReview(response: Record<string, unknown>) {
+    if (!currentInstitutionId || !skillReview) return;
+    const fingerprint = JSON.stringify(response);
+    if (pendingReviewAnswer.current?.fingerprint !== fingerprint) {
+      pendingReviewAnswer.current = { fingerprint, key: crypto.randomUUID() };
+    }
+    setSubmitting(true);
+    setPageError('');
+    try {
+      const result = await tecEnglishService.submitSkillReview(
+        currentInstitutionId,
+        skillReview.skill_code,
+        response,
+        pendingReviewAnswer.current.key,
+      );
+      pendingReviewAnswer.current = null;
+      setSkillReviewResult(result);
+      void refreshLearningHome();
+    } catch {
+      setPageError('Não foi possível conferir a revisão. Sua resposta pode ser enviada novamente com segurança.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function continueAfterAnswer() {
     if (!answerResult?.is_correct || !session) return;
     if (answerResult.session_complete) {
@@ -630,6 +705,8 @@ export default function EnglishLearningPage() {
   async function returnToMap() {
     setScreen('map');
     setSession(null);
+    setSkillReview(null);
+    setSkillReviewResult(null);
     setAnswerResult(null);
     await refreshMap();
   }
@@ -641,6 +718,37 @@ export default function EnglishLearningPage() {
     if (lesson.status === 'LOCKED') return 'Bloqueada';
     return 'Começar lição';
   };
+
+  if (screen === 'review' && skillReview) {
+    const reviewSkillCode = skillReview.exercise.skill_code ?? skillReview.skill_code;
+    const reviewLocale = tecLanguageLocale(undefined, reviewSkillCode);
+    const reviewCourseCode = courseMaps.find((course) => tecLanguageLocale(course.course.code) === reviewLocale)?.course.code;
+    const reviewUsesKorean = reviewLocale === 'ko-KR';
+    return (
+      <main className="mx-auto w-full max-w-3xl space-y-5 px-1 pb-10">
+        <button type="button" onClick={() => void returnToMap()} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold text-[#005bbf] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005bbf]">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Voltar ao percurso
+        </button>
+        <section className="rounded-3xl border border-violet-200 bg-white p-5 shadow-sm dark:border-violet-900 dark:bg-slate-900 sm:p-8">
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">Revisão espaçada · {tecLanguageDisplayName(reviewCourseCode, reviewSkillCode)}</p>
+          <h1 className="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={skillReview.label} enabled={reviewUsesKorean} /></h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Pratique de novo no nível adequado ao seu progresso. A revisão não altera o XP das lições.</p>
+          {skillReviewResult ? (
+            <div className={`my-6 rounded-2xl border p-4 ${skillReviewResult.is_correct ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100'}`} role="status" aria-live="polite">
+              <p className="text-lg font-extrabold"><KoreanText text={skillReviewResult.feedback} enabled={reviewUsesKorean} /></p>
+              <p className="mt-2 leading-6"><KoreanText text={skillReviewResult.explanation} enabled={reviewUsesKorean} /></p>
+              {skillReviewResult.is_correct ? <p className="mt-2 text-sm">Próxima revisão: {new Date(skillReviewResult.next_review_at).toLocaleDateString('pt-BR')} · domínio {skillReviewResult.mastery_score}%</p> : null}
+            </div>
+          ) : (
+            <div className="mt-6"><EnglishExerciseCard exercise={skillReview.exercise} courseCode={reviewCourseCode} attemptSeed={`${skillReview.skill_code}:${skillReview.exercise.id}:${resetToken}`} resetToken={resetToken} disabled={submitting} onSubmit={(response) => void submitSkillReview(response)} /></div>
+          )}
+          {skillReviewResult?.is_correct ? <button type="button" onClick={() => void returnToMap()} className="mt-4 min-h-12 rounded-xl bg-violet-700 px-5 py-3 font-extrabold text-white hover:bg-violet-800">Concluir revisão</button> : null}
+          {skillReviewResult && !skillReviewResult.is_correct ? <button type="button" onClick={() => { setSkillReviewResult(null); setResetToken((value) => value + 1); }} className="mt-4 min-h-12 rounded-xl bg-amber-600 px-5 py-3 font-extrabold text-white hover:bg-amber-700">Tentar novamente</button> : null}
+          {pageError ? <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">{pageError}</p> : null}
+        </section>
+      </main>
+    );
+  }
 
   if (screen === 'intro' && session) {
     return (
@@ -750,6 +858,7 @@ export default function EnglishLearningPage() {
             <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-100">Seu curso</p>
             <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{activeLanguageName}</h1>
             {activeCourse ? <p className="mt-1 text-sm font-semibold text-blue-50">{completedLessons} de {totalLessons} lições · {totalXp} XP</p> : null}
+            {activeCourse && activeCourse.stats.current_streak > 0 ? <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-bold text-white" aria-label={`Sequência atual de ${activeCourse.stats.current_streak} dias`}><Flame className="h-4 w-4 text-amber-200" aria-hidden="true" /> {activeCourse.stats.current_streak} {activeCourse.stats.current_streak === 1 ? 'dia de sequência' : 'dias de sequência'}</p> : null}
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <LanguageCourseSwitcher
@@ -797,6 +906,38 @@ export default function EnglishLearningPage() {
       ) : null}
 
       {loading ? <p role="status" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Carregando seus percursos de idiomas…</p> : null}
+      {!loading && learningHomeStatus === 'loading' ? <p role="status" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Atualizando suas revisões adaptativas…</p> : null}
+      {!loading && learningHomeStatus === 'error' ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">
+          <span>Não foi possível consultar suas revisões. Seu percurso e progresso continuam disponíveis.</span>
+          <button type="button" onClick={() => void refreshLearningHome()} className="min-h-10 rounded-lg border border-amber-800/30 px-3 font-bold hover:bg-white/60 dark:hover:bg-slate-900">Tentar novamente</button>
+        </section>
+      ) : null}
+      {!loading && learningHomeStatus === 'ready' && learningHome ? (
+        <section aria-labelledby="tec-language-review-title" className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm dark:border-violet-900 dark:bg-slate-900 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-violet-700 dark:text-violet-300">Central de prática</p>
+              <h2 id="tec-language-review-title" className="mt-1 text-xl font-extrabold text-slate-950 dark:text-white">Revisar e reforçar</h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Revisões selecionadas pelo histórico real de aprendizagem.</p>
+            </div>
+            <span className="rounded-full bg-violet-50 px-3 py-2 text-sm font-bold text-violet-900 dark:bg-violet-950/50 dark:text-violet-100">
+              {learningHome.due_reviews} {learningHome.due_reviews === 1 ? 'revisão para hoje' : 'revisões para hoje'}
+            </span>
+          </div>
+          {learningHome.due_skills.length || learningHome.weak_skills.length ? (
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              {[...learningHome.due_skills.map((skill) => ({ skill, due: true })), ...learningHome.weak_skills.filter((skill) => !learningHome.due_skills.some((dueSkill) => dueSkill.skill_code === skill.skill_code)).map((skill) => ({ skill, due: false }))].map(({ skill, due }) => (
+                <li key={skill.skill_code} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <span className="min-w-0"><span className="block truncate font-bold text-slate-900 dark:text-white"><KoreanText text={skill.label} enabled={tecLanguageLocale(undefined, skill.skill_code) === 'ko-KR'} /></span><span className="text-xs text-slate-600 dark:text-slate-300">Domínio atual: {Math.round(skill.mastery_score)}%</span></span>
+                  <button type="button" disabled={submitting} onClick={() => void startSkillReview(skill.skill_code)} className="min-h-10 shrink-0 rounded-lg bg-violet-700 px-3 text-sm font-bold text-white hover:bg-violet-800 disabled:opacity-60">{due ? 'Revisar' : 'Reforçar'} <KoreanText text={skill.label} enabled={tecLanguageLocale(undefined, skill.skill_code) === 'ko-KR'} /></button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">Conclua alguns desafios para criar revisões personalizadas.</p>}
+        </section>
+      ) : null}
+      {!loading && currentInstitutionId ? <TecLanguageVocabularyPanel institutionId={currentInstitutionId} locale={selectedLanguage} /> : null}
       {pageError && screen === 'map' ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">{pageError}</p> : null}
       {resetRequest === 'course' ? (
         <ResetConfirmationDialog

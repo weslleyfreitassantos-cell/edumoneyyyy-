@@ -81,6 +81,55 @@ export interface EnglishLearningHome {
   stats: EnglishCourseMap['stats'];
 }
 
+export type TecLanguageVocabularyStatus = 'NEW' | 'LEARNING' | 'FAMILIAR' | 'LEARNED' | 'NEEDS_REVIEW';
+export type TecLanguageVocabularyModality = 'READING' | 'LISTENING' | 'WRITTEN' | 'SPEAKING';
+
+export interface TecLanguageVocabularyEntry {
+  id: string;
+  locale: TecLanguageLocale;
+  word: string;
+  translation: string;
+  definition: string | null;
+  part_of_speech: string | null;
+  phonetic: string | null;
+  examples: Array<{ sentence?: string; translation?: string }>;
+  synonyms: string[];
+  variants: string[];
+  grammatical_gender: string | null;
+  plural: string | null;
+  difficulty_level: number | null;
+  cefr_level: string | null;
+  status: TecLanguageVocabularyStatus;
+  exposures: number;
+  correct_count: number;
+  incorrect_count: number;
+  correct_streak: number;
+  interval_days: number;
+  ease_factor: number;
+  mastery_score: number;
+  next_review_at: string;
+  last_reviewed_at: string | null;
+  modality_stats: Record<string, number>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SaveTecLanguageVocabularyInput {
+  locale: TecLanguageLocale;
+  word: string;
+  translation: string;
+  definition?: string;
+  part_of_speech?: string;
+  phonetic?: string;
+  examples?: Array<{ sentence: string; translation?: string }>;
+  synonyms?: string[];
+  variants?: string[];
+  grammatical_gender?: string;
+  plural?: string;
+  difficulty_level?: number;
+  cefr_level?: string;
+}
+
 export interface EnglishSkillReview {
   skill_code: string;
   label: string;
@@ -558,6 +607,51 @@ export const tecEnglishService = {
   async getLearningHome(institutionId: string): Promise<EnglishLearningHome> {
     const { data, error } = await supabase.rpc('get_tec_english_learning_home_v2', { p_institution_id: institutionId });
     return unwrap(data as EnglishLearningHome | null, error, 'Não foi possível carregar seu resumo de aprendizagem.');
+  },
+
+  async getVocabulary(institutionId: string, locale: TecLanguageLocale, limit = 50, offset = 0): Promise<TecLanguageVocabularyEntry[]> {
+    const { data, error } = await supabase.rpc('get_tec_language_vocabulary_v1', {
+      p_institution_id: institutionId, p_locale: locale, p_status: null, p_limit: limit, p_offset: offset,
+    });
+    return unwrap(data as TecLanguageVocabularyEntry[] | null, error, 'Não foi possível carregar seu vocabulário.');
+  },
+
+  async saveVocabulary(institutionId: string, entry: SaveTecLanguageVocabularyInput): Promise<TecLanguageVocabularyEntry> {
+    const { data, error } = await supabase.rpc('save_tec_language_vocabulary_v1', {
+      p_institution_id: institutionId,
+      p_locale: entry.locale,
+      p_word: entry.word,
+      p_translation: entry.translation,
+      p_definition: entry.definition ?? null,
+      p_part_of_speech: entry.part_of_speech ?? null,
+      p_phonetic: entry.phonetic ?? null,
+      p_examples: entry.examples ?? [],
+      p_synonyms: entry.synonyms ?? [],
+      p_variants: entry.variants ?? [],
+      p_grammatical_gender: entry.grammatical_gender ?? null,
+      p_plural: entry.plural ?? null,
+      p_difficulty_level: entry.difficulty_level ?? null,
+      p_cefr_level: entry.cefr_level ?? null,
+    });
+    return unwrap(data as TecLanguageVocabularyEntry | null, error, 'Não foi possível salvar esta palavra.');
+  },
+
+  async reviewVocabulary(institutionId: string, vocabularyId: string, quality: number, modality: TecLanguageVocabularyModality, usedHint = false): Promise<TecLanguageVocabularyEntry> {
+    const { data, error } = await supabase.rpc('record_tec_language_vocabulary_review_v1', {
+      p_institution_id: institutionId,
+      p_vocabulary_id: vocabularyId,
+      p_quality: quality,
+      p_modality: modality,
+      p_used_hint: usedHint,
+    });
+    return unwrap(data as TecLanguageVocabularyEntry | null, error, 'Não foi possível registrar esta revisão.');
+  },
+
+  async deleteVocabulary(institutionId: string, vocabularyId: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc('delete_tec_language_vocabulary_v1', {
+      p_institution_id: institutionId, p_vocabulary_id: vocabularyId,
+    });
+    return unwrap(data as boolean | null, error, 'Não foi possível excluir esta palavra.');
   },
 
   async getSkillReviewQueue(institutionId: string): Promise<EnglishMasterySkill[]> {

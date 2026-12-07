@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { playLanguageAudio, stopLanguageAudio } from './tecLanguageAudio';
+import { configureLanguageAudioProvider, getLanguageAudioAutoPlay, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, stopLanguageAudio } from './tecLanguageAudio';
 
 class MockUtterance {
   lang = '';
@@ -21,6 +21,30 @@ afterEach(() => {
 });
 
 describe('Tec Idiomas audio provider', () => {
+  it('dispatches audio through a replaceable provider and derives stable media keys', async () => {
+    const provider = { play: vi.fn(() => true), stop: vi.fn(), preload: vi.fn(async () => true) };
+    const restore = configureLanguageAudioProvider(provider);
+    const request = { text: '  Olá   mundo ', locale: 'pt-BR' };
+    expect(playLanguageAudio(request)).toBe(true);
+    stopLanguageAudio();
+    await expect(preloadLanguageAudio(request)).resolves.toBe(true);
+    expect(provider.play).toHaveBeenCalledWith(request);
+    expect(provider.stop).toHaveBeenCalledOnce();
+    expect(provider.preload).toHaveBeenCalledWith(request);
+    expect(languageAudioCacheKey(request)).toBe(languageAudioCacheKey({ text: 'Olá mundo', locale: 'pt-br' }));
+    expect(languageAudioCacheKey({ ...request, mediaVersion: '2' })).not.toBe(languageAudioCacheKey(request));
+    restore();
+  });
+
+  it('keeps automatic playback opt-in and stores the preference locally', () => {
+    window.localStorage.clear();
+    expect(getLanguageAudioAutoPlay()).toBe(false);
+    setLanguageAudioAutoPlay(true);
+    expect(getLanguageAudioAutoPlay()).toBe(true);
+    setLanguageAudioAutoPlay(false);
+    expect(getLanguageAudioAutoPlay()).toBe(false);
+  });
+
   it('cancels previous audio and selects the exact regional voice', () => {
     const voices = [
       { lang: 'en-US' },

@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   submitAnswer: vi.fn(),
   resetCourse: vi.fn(),
   resetActivity: vi.fn(),
+  getLearningHome: vi.fn(),
+  startSkillReview: vi.fn(),
+  submitSkillReview: vi.fn(),
 }));
 
 const identity = vi.hoisted(() => ({ profileId: 'student-1', institutionId: 'institution-1' }));
@@ -113,9 +116,43 @@ beforeEach(() => {
   api.submitAnswer.mockResolvedValue(answerResult());
   api.resetCourse.mockResolvedValue({ reset: true, locale: 'en-US', course_codes: [COURSE_CODES.english], sessions_removed: 0, progress_removed: 0, answer_attempts_removed: 0, global_xp_removed: 0, course_xp_removed: true, placement_removed: true, replayed: false });
   api.resetActivity.mockResolvedValue({ ...makeSession(), session_id: 'session-restarted' });
+  api.getLearningHome.mockResolvedValue({ due_reviews: 0, due_skills: [], weak_skills: [], stats: { xp: 0, current_streak: 0, longest_streak: 0, last_study_date: null } });
+  api.startSkillReview.mockResolvedValue({ skill_code: 'greetings', label: 'Cumprimentos', mastery_score: 35, difficulty_level: 1, exercise: { ...exercise, id: 'review-1', skill_code: 'greetings' } });
+  api.submitSkillReview.mockResolvedValue({ is_correct: true, feedback: 'Muito bem!', explanation: 'Resposta correta.', skill_code: 'greetings', mastery_score: 60, difficulty_level: 2, next_review_at: '2026-12-08T12:00:00.000Z' });
 });
 
 describe('EnglishLearningPage · Tec Idiomas estudante', () => {
+  it('offers server-backed spaced review and records a successful review', async () => {
+    api.getLearningHome.mockResolvedValue({
+      due_reviews: 1,
+      due_skills: [{ skill_code: 'greetings', label: 'Cumprimentos', mastery_score: 35, difficulty_level: 1, next_review_at: '2026-12-06T10:00:00.000Z' }],
+      weak_skills: [{ skill_code: 'greetings', label: 'Cumprimentos', mastery_score: 35, difficulty_level: 1 }],
+      stats: { xp: 0, current_streak: 0, longest_streak: 0, last_study_date: null },
+    });
+    renderPage();
+
+    expect(await screen.findByText('1 revisão para hoje')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar Cumprimentos' }));
+    expect(await screen.findByRole('heading', { name: 'Cumprimentos' })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button').find((button) => button.getAttribute('type') === 'button' && button.textContent?.includes('Good morning'))!);
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
+
+    expect(await screen.findByText('Próxima revisão: 08/12/2026 · domínio 60%')).toBeTruthy();
+    expect(api.startSkillReview).toHaveBeenCalledWith('institution-1', 'greetings');
+    expect(api.submitSkillReview).toHaveBeenCalledWith('institution-1', 'greetings', { choice: 'Good morning, class.' }, expect.any(String));
+  });
+
+  it('distinguishes a review query failure from a confirmed empty queue', async () => {
+    api.getLearningHome.mockRejectedValue(new Error('offline'));
+    renderPage();
+
+    expect(await screen.findByText(/Não foi possível consultar suas revisões/)).toBeTruthy();
+    expect(screen.queryByText(/0 revisões para hoje/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Inglês' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(api.getLearningHome).toHaveBeenCalledTimes(2);
+  });
+
   it('exibe o mapa salvo sem esperar a rede e o preserva quando a atualização falha', async () => {
     api.getCachedMap.mockReturnValue(makeMap());
     api.getMap.mockRejectedValue(new Error('offline'));

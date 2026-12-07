@@ -311,3 +311,34 @@ describe('Tec Idiomas beginner path compatibility', () => {
     expect(second.stats.xp).toBe(0);
   });
 });
+
+describe('Tec Idiomas personal vocabulary RPC contract', () => {
+  beforeEach(() => rpc.mockReset());
+
+  it('scopes vocabulary reads, writes, reviews, and deletion to the selected institution', async () => {
+    const entry = { id: 'vocabulary-1', locale: 'en-US', word: 'harvest', translation: 'colheita' };
+    rpc.mockResolvedValueOnce({ data: [entry], error: null });
+    await expect(tecEnglishService.getVocabulary('school-1', 'en-US')).resolves.toEqual([entry]);
+    expect(rpc).toHaveBeenLastCalledWith('get_tec_language_vocabulary_v1', {
+      p_institution_id: 'school-1', p_locale: 'en-US', p_status: null, p_limit: 50, p_offset: 0,
+    });
+
+    rpc.mockResolvedValueOnce({ data: entry, error: null });
+    await tecEnglishService.saveVocabulary('school-1', { locale: 'en-US', word: 'harvest', translation: 'colheita' });
+    expect(rpc).toHaveBeenLastCalledWith('save_tec_language_vocabulary_v1', expect.objectContaining({
+      p_institution_id: 'school-1', p_locale: 'en-US', p_word: 'harvest', p_translation: 'colheita',
+    }));
+
+    rpc.mockResolvedValueOnce({ data: entry, error: null });
+    await tecEnglishService.reviewVocabulary('school-1', 'vocabulary-1', 5, 'SPEAKING');
+    expect(rpc).toHaveBeenLastCalledWith('record_tec_language_vocabulary_review_v1', {
+      p_institution_id: 'school-1', p_vocabulary_id: 'vocabulary-1', p_quality: 5, p_modality: 'SPEAKING', p_used_hint: false,
+    });
+
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    await expect(tecEnglishService.deleteVocabulary('school-1', 'vocabulary-1')).resolves.toBe(true);
+    expect(rpc).toHaveBeenLastCalledWith('delete_tec_language_vocabulary_v1', {
+      p_institution_id: 'school-1', p_vocabulary_id: 'vocabulary-1',
+    });
+  });
+});

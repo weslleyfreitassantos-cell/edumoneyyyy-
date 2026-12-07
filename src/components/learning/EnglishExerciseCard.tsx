@@ -4,7 +4,8 @@ import { Mic, Square, Volume2, X } from 'lucide-react';
 import { tecLanguageLocale, tecLanguageName } from '../../lib/tecLanguage';
 import { koreanRomanizedText } from '../../lib/koreanRomanization';
 import { seededExerciseOrder } from '../../lib/tecEnglishExerciseOrder';
-import { playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioAutoPlay, playLanguageAudio, setLanguageAudioAutoPlay, stopLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageSpeechRecognition, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
 import type { EnglishExercise } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
 
@@ -17,36 +18,18 @@ interface EnglishExerciseCardProps {
   onSubmit: (response: Record<string, unknown>) => void;
 }
 
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<ArrayLike<{ transcript: string }>>;
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-type WindowWithSpeechRecognition = Window & {
-  SpeechRecognition?: SpeechRecognitionConstructor;
-  webkitSpeechRecognition?: SpeechRecognitionConstructor;
-};
-
 export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed = exercise.id, resetToken, disabled = false, onSubmit }: EnglishExerciseCardProps) {
   const [choice, setChoice] = useState('');
   const [typedAnswer, setTypedAnswer] = useState('');
   const [selectedWords, setSelectedWords] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Record<string, string>>({});
   const [rate, setRate] = useState(1);
+  const [autoPlay, setAutoPlay] = useState(getLanguageAudioAutoPlay);
   const [localError, setLocalError] = useState('');
   const [speechMessage, setSpeechMessage] = useState('');
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recognitionRef = useRef<LanguageSpeechRecognition | null>(null);
   const languageLocale = tecLanguageLocale(courseCode, exercise.skill_code);
   const languageName = tecLanguageName(courseCode, exercise.skill_code);
   const showKoreanRomanization = languageLocale === 'ko-KR';
@@ -59,11 +42,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     [attemptSeed, exercise.id, exercise.word_bank.length],
   );
 
-  const speechRecognition = useMemo(() => {
-    if (typeof window === 'undefined') return undefined;
-    const browserWindow = window as WindowWithSpeechRecognition;
-    return browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition;
-  }, []);
+  const speechRecognition = useMemo(getLanguageSpeechRecognition, []);
 
   useEffect(() => {
     const activeRecognition = recognitionRef.current;
@@ -101,6 +80,16 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       recognitionRef.current = null;
     };
   }, [attemptSeed, exercise.id, resetToken]);
+
+  useEffect(() => {
+    if (!autoPlay || !exercise.audio_text) return;
+    const timer = window.setTimeout(() => {
+      const started = playLanguageAudio({ text: exercise.audio_text!, locale: languageLocale, rate });
+      setAudioPlaying(started);
+      if (started) setSpeechMessage(`Reproduzindo automaticamente em ${languageName}.`);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [autoPlay, exercise.id, exercise.audio_text, languageLocale, languageName, rate]);
 
   function playAudio() {
     if (!exercise.audio_text) {
@@ -227,6 +216,14 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
               <option value={1}>Normal</option>
               <option value={1.25}>Mais rápido</option>
             </select>
+          </label>
+          <label className="flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <input type="checkbox" checked={autoPlay} onChange={(event) => {
+              const enabled = event.target.checked;
+              setAutoPlay(enabled);
+              setLanguageAudioAutoPlay(enabled);
+            }} className="h-4 w-4 accent-sky-700" />
+            Reproduzir automaticamente
           </label>
         </div>
       ) : null}
