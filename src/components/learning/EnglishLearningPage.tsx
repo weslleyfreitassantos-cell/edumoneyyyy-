@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, Clock3, Flame, LockKeyhole, Play, RotateCcw, Settings2, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Clock3, Flame, LockKeyhole, Play, RotateCcw, Settings2, Sparkles, Trophy, Volume2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,6 +21,8 @@ import EnglishExerciseCard from './EnglishExerciseCard';
 import LanguageCourseSwitcher from './LanguageCourseSwitcher';
 import TecLanguageVocabularyPanel from './TecLanguageVocabularyPanel';
 import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
+import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
+import { playLanguageAudio } from '../../lib/tecLanguageAudio';
 import type { TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
@@ -153,6 +155,9 @@ export default function EnglishLearningPage() {
   const [learningHome, setLearningHome] = useState<EnglishLearningHome | null>(null);
   const [learningHomeStatus, setLearningHomeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [session, setSession] = useState<EnglishLessonSession | null>(null);
+  const [lessonVocabulary, setLessonVocabulary] = useState<TecLanguageLessonWord[]>([]);
+  const [lessonVocabularyStatus, setLessonVocabularyStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [lessonVocabularyRetry, setLessonVocabularyRetry] = useState(0);
   const [skillReview, setSkillReview] = useState<EnglishSkillReview | null>(null);
   const [skillReviewResult, setSkillReviewResult] = useState<EnglishSkillReviewResult | null>(null);
   const [answerResult, setAnswerResult] = useState<EnglishAnswerResult | null>(null);
@@ -175,6 +180,23 @@ export default function EnglishLearningPage() {
   const currentPlacementKey = profileId && currentInstitutionId
     ? placementStorageKey(profileId, currentInstitutionId, selectedLanguage)
     : '';
+
+  useEffect(() => {
+    if (screen !== 'intro' || !session?.session_id || !currentInstitutionId) return;
+    let active = true;
+    setLessonVocabulary([]);
+    setLessonVocabularyStatus('loading');
+    void tecEnglishService.prepareLessonVocabulary(currentInstitutionId, session.session_id).then((words) => {
+      if (!active) return;
+      setLessonVocabulary(words);
+      setLessonVocabularyStatus('ready');
+    }).catch(() => {
+      if (!active) return;
+      setLessonVocabulary([]);
+      setLessonVocabularyStatus('error');
+    });
+    return () => { active = false; };
+  }, [currentInstitutionId, lessonVocabularyRetry, screen, session?.session_id]);
 
   useEffect(() => {
     if (!currentPlacementKey) {
@@ -485,7 +507,7 @@ export default function EnglishLearningPage() {
       setSession({ ...opened, course_code: lesson.course_code ?? opened.course_code });
       setAnswerResult(null);
       setResetToken((value) => value + 1);
-      setScreen(opened.current_position > 1 ? 'lesson' : 'intro');
+      setScreen('intro');
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       if (message.includes('TEC_ENGLISH_CONTENT_NOT_APPROVED')) {
@@ -766,12 +788,23 @@ export default function EnglishLearningPage() {
           <p className="text-sm font-extrabold uppercase tracking-[0.16em] text-sky-700 dark:text-sky-300"><KoreanText text={session.unit_title} enabled={showKoreanRomanization} /></p>
           <h1 className="mt-2 text-3xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={session.lesson_title} enabled={showKoreanRomanization} /></h1>
           <p className="mt-4 text-lg leading-7 text-slate-700 dark:text-slate-200"><KoreanText text={session.lesson_intro} enabled={showKoreanRomanization} /></p>
+          {lessonVocabularyStatus === 'loading' ? <p className="mt-5 rounded-xl bg-sky-50 p-4 text-sm font-semibold text-sky-900 dark:bg-sky-950/40 dark:text-sky-100" role="status">Preparando as palavras desta etapa…</p> : null}
+          {lessonVocabularyStatus === 'error' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span>Não foi possível carregar a apresentação de palavras. Você ainda pode iniciar os desafios.</span><button type="button" onClick={() => setLessonVocabularyRetry((value) => value + 1)} className="min-h-10 rounded-lg border border-amber-800/30 px-3 font-bold">Tentar novamente</button></div> : null}
+          {lessonVocabularyStatus === 'ready' && lessonVocabulary.length > 0 ? <section aria-labelledby="lesson-new-words-title" className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900 dark:bg-sky-950/20 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-sky-800 dark:text-sky-200">Palavras novas</p><h2 id="lesson-new-words-title" className="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">Conheça antes de praticar</h2></div><span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Salvas no seu vocabulário</span></div>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2">{lessonVocabulary.map((word) => <li key={word.id} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-lg font-extrabold text-slate-950 dark:text-white">{word.word}</p><p className="mt-0.5 text-sm font-semibold text-sky-800 dark:text-sky-200">{word.translation}</p>{word.phonetic ? <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{word.phonetic}</p> : null}{word.part_of_speech ? <p className="mt-1 text-xs italic text-slate-600 dark:text-slate-300">{word.part_of_speech}</p> : null}</div><div className="flex shrink-0 gap-1.5"><button type="button" onClick={() => playLanguageAudio({ text: word.word, locale: word.locale })} aria-label={`Ouvir ${word.word}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sky-300 px-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:text-sky-100"><Volume2 className="h-4 w-4" aria-hidden="true" />Ouvir</button><button type="button" onClick={() => playLanguageAudio({ text: word.word, locale: word.locale, rate: 0.75 })} aria-label={`Ouvir ${word.word} devagar`} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-slate-100">Devagar</button></div></div>
+              {word.definition ? <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{word.definition}</p> : null}{word.examples.map((example, index) => <p key={`${word.id}-${index}`} className="mt-2 text-sm text-slate-600 dark:text-slate-300">{example.sentence}{example.translation ? ` · ${example.translation}` : ''}</p>)}
+            </li>)}</ul>
+          </section> : null}
+          {lessonVocabularyStatus === 'ready' && lessonVocabulary.length === 0 ? <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Esta etapa não tem uma lista de vocabulário aprovada separadamente. Os desafios continuam disponíveis.</p> : null}
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
             <span className="rounded-full bg-sky-50 px-3 py-2 dark:bg-sky-950/50">{session.total_exercises} desafios curtos</span>
+            {session.current_position > 1 ? <span className="rounded-full bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Retomando do desafio {session.current_position}</span> : null}
             <span className="rounded-full bg-emerald-50 px-3 py-2 dark:bg-emerald-950/40">Você pode tentar de novo</span>
           </div>
-          <button type="button" disabled={submitting} onClick={() => setScreen('lesson')} className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#075ec8] px-6 py-3 font-extrabold text-white shadow-sm hover:bg-[#064ea6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60">
-            <Play className="h-5 w-5" aria-hidden="true" /> Começar os desafios
+          <button type="button" disabled={submitting || lessonVocabularyStatus === 'loading'} onClick={() => setScreen('lesson')} className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#075ec8] px-6 py-3 font-extrabold text-white shadow-sm hover:bg-[#064ea6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60">
+            <Play className="h-5 w-5" aria-hidden="true" /> {session.current_position > 1 ? 'Retomar desafio atual' : 'Começar os desafios'}
           </button>
         </section>
       </main>

@@ -33,8 +33,10 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   const [localError, setLocalError] = useState('');
   const [speechMessage, setSpeechMessage] = useState('');
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [dialoguePlaying, setDialoguePlaying] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const recognitionRef = useRef<LanguageSpeechRecognition | null>(null);
+  const dialogueSequenceRef = useRef(0);
   const optionOrder = useMemo(
     () => seededExerciseOrder(exercise.options.length, `${attemptSeed}:${exercise.id}:options`),
     [attemptSeed, exercise.id, exercise.options.length],
@@ -78,8 +80,10 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     setLocalError('');
     setSpeechMessage('');
     setAudioPlaying(false);
+    setDialoguePlaying(false);
     setRecognizing(false);
     return () => {
+      dialogueSequenceRef.current += 1;
       stopLanguageAudio();
       const recognition = recognitionRef.current;
       if (!recognition) return;
@@ -133,7 +137,49 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   function stopAudio() {
     stopLanguageAudio();
     setAudioPlaying(false);
+    dialogueSequenceRef.current += 1;
+    setDialoguePlaying(false);
     setSpeechMessage('Reprodução interrompida.');
+  }
+
+  async function playDialogue() {
+    const turns = exercise.dialogue_context ?? [];
+    if (!turns.length) return;
+    const sequence = ++dialogueSequenceRef.current;
+    setDialoguePlaying(true);
+    setSpeechMessage('Reproduzindo o diálogo.');
+    for (const turn of turns) {
+      if (dialogueSequenceRef.current !== sequence) return;
+      const completed = await new Promise<boolean>((resolve) => {
+        const started = playLanguageAudio({
+          text: turn.text,
+          locale: languageLocale,
+          rate,
+          voiceId,
+          onEnd: () => resolve(true),
+          onError: () => resolve(false),
+        });
+        if (!started) resolve(false);
+      });
+      if (!completed) {
+        if (dialogueSequenceRef.current === sequence) {
+          setDialoguePlaying(false);
+          setSpeechMessage('Não foi possível reproduzir o diálogo completo. Você pode ouvir cada fala separadamente.');
+        }
+        return;
+      }
+    }
+    if (dialogueSequenceRef.current === sequence) {
+      setDialoguePlaying(false);
+      setSpeechMessage('Diálogo concluído.');
+    }
+  }
+
+  function playDialogueLine(text: string) {
+    dialogueSequenceRef.current += 1;
+    setDialoguePlaying(false);
+    const started = playLanguageAudio({ text, locale: languageLocale, rate, voiceId });
+    setSpeechMessage(started ? `Reproduzindo fala em ${languageName}.` : 'Áudio não disponível neste navegador.');
   }
 
   function useMicrophone() {
@@ -205,9 +251,10 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
         </div>
         {exercise.dialogue_context?.length || exercise.dialogue_speaker ? (
           <section aria-label="Contexto da conversa" className="mt-4 space-y-2 rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900 dark:bg-sky-950/20">
+            {exercise.dialogue_context?.length ? <div className="mb-2 flex flex-wrap gap-2"><button type="button" disabled={dialoguePlaying || disabled} onClick={() => void playDialogue()} className="min-h-10 rounded-lg bg-sky-700 px-3 text-sm font-bold text-white disabled:opacity-50">Ouvir diálogo</button>{dialoguePlaying ? <button type="button" onClick={stopAudio} className="min-h-10 rounded-lg border border-sky-300 px-3 text-sm font-bold text-sky-900 dark:border-sky-800 dark:text-sky-100">Parar diálogo</button> : null}</div> : null}
             {exercise.dialogue_context?.map((turn, index) => (
-              <div key={`${turn.speaker}-${index}`} className={`max-w-[90%] rounded-xl px-3 py-2 text-sm ${turn.speaker === 'Você' ? 'ml-auto bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100' : 'bg-sky-700 text-white'}`}>
-                <span className="block text-[0.68rem] font-bold uppercase opacity-75"><KoreanText text={turn.speaker} enabled={showKoreanRomanization} /></span><KoreanText text={turn.text} enabled={showKoreanRomanization} />
+              <div key={`${turn.speaker}-${index}`} className={`flex max-w-[90%] items-start gap-2 rounded-xl px-3 py-2 text-sm ${turn.speaker === 'Você' ? 'ml-auto bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100' : 'bg-sky-700 text-white'}`}>
+                <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase opacity-75"><KoreanText text={turn.speaker} enabled={showKoreanRomanization} /></span><KoreanText text={turn.text} enabled={showKoreanRomanization} /></span><button type="button" onClick={() => playDialogueLine(turn.text)} aria-label={`Ouvir fala de ${turn.speaker}`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-current/30 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>
               </div>
             ))}
             {exercise.dialogue_speaker ? <p className="pt-1 text-xs font-bold uppercase tracking-wide text-sky-800 dark:text-sky-200"><KoreanText text={`${exercise.dialogue_speaker} diz:`} enabled={showKoreanRomanization} /></p> : null}

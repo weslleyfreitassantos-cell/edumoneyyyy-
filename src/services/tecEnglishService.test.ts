@@ -353,4 +353,13 @@ describe('Tec Idiomas personal vocabulary RPC contract', () => {
       p_institution_id: 'school-1', p_vocabulary_id: 'vocabulary-1',
     });
   });
+
+  it('loads the reviewed vocabulary for the active lesson session', async () => {
+    const words = [{ id: 'word-1', locale: 'es-ES', word: 'Buenos días', translation: 'Bom dia' }];
+    rpc.mockResolvedValueOnce({ data: words, error: null });
+    await expect(tecEnglishService.prepareLessonVocabulary('school-1', 'session-1')).resolves.toEqual(words);
+    expect(rpc).toHaveBeenCalledWith('prepare_tec_language_lesson_vocabulary_v1', {
+      p_institution_id: 'school-1', p_session_id: 'session-1',
+    });
+  });
 });

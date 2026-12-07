@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import EnglishExerciseCard from './EnglishExerciseCard';
 import type { EnglishExercise } from '../../services/tecEnglishService';
+import { configureLanguageAudioProvider } from '../../lib/tecLanguageAudio';
 
 const originalSpeechSynthesis = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
 
@@ -29,6 +30,28 @@ describe('EnglishExerciseCard', () => {
     const context = screen.getByRole('region', { name: 'Contexto da conversa' });
     expect(context.textContent).not.toContain(expected);
     expect(screen.getAllByRole('button').some((button) => button.textContent?.includes(expected))).toBe(true);
+  });
+
+  it('plays dialogue turns sequentially and uses the saved locale voice preference', async () => {
+    window.localStorage.setItem('tec-escola:tec-idiomas:audio-voice:v1:en-us', 'voice-en');
+    const requests: Array<{ text: string; locale: string; voiceId?: string }> = [];
+    const restore = configureLanguageAudioProvider({
+      play: (request) => { requests.push(request); queueMicrotask(() => request.onEnd?.()); return true; },
+      stop: () => undefined,
+    });
+    const exercise: EnglishExercise = {
+      id: 'dialogue-sequence', position: 1, type: 'MULTIPLE_CHOICE', instruction: 'Leia a conversa. Dígalo en inglés.',
+      prompt: 'Qual resposta está correta?', options: ['Good morning', 'Good night'], word_bank: [], left_items: [], right_items: [], audio_text: null,
+      dialogue_context: [{ speaker: 'A', text: 'Good morning.' }, { speaker: 'B', text: 'How are you?' }],
+    };
+    render(<EnglishExerciseCard exercise={exercise} resetToken={0} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir diálogo' }));
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests.map(({ text }) => text)).toEqual(['Good morning.', 'How are you?']);
+    expect(requests.every(({ locale, voiceId }) => locale === 'en-US' && voiceId === 'voice-en')).toBe(true);
+    expect(await screen.findByText('Diálogo concluído.')).toBeTruthy();
+    restore();
   });
 
   it('shuffles options stably for the attempt and submits the selected answer text', () => {

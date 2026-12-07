@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   resetCourse: vi.fn(),
   resetActivity: vi.fn(),
   getLearningHome: vi.fn(),
+  prepareLessonVocabulary: vi.fn(),
   startSkillReview: vi.fn(),
   submitSkillReview: vi.fn(),
 }));
@@ -124,6 +125,7 @@ beforeEach(() => {
   api.resetCourse.mockResolvedValue({ reset: true, locale: 'en-US', course_codes: [COURSE_CODES.english], sessions_removed: 0, progress_removed: 0, answer_attempts_removed: 0, global_xp_removed: 0, course_xp_removed: true, placement_removed: true, replayed: false });
   api.resetActivity.mockResolvedValue({ ...makeSession(), session_id: 'session-restarted' });
   api.getLearningHome.mockResolvedValue({ due_reviews: 0, due_skills: [], weak_skills: [], stats: { xp: 0, current_streak: 0, longest_streak: 0, last_study_date: null } });
+  api.prepareLessonVocabulary.mockResolvedValue([]);
   api.startSkillReview.mockResolvedValue({ skill_code: 'greetings', label: 'Cumprimentos', mastery_score: 35, difficulty_level: 1, exercise: { ...exercise, id: 'review-1', skill_code: 'greetings' } });
   api.submitSkillReview.mockResolvedValue({ is_correct: true, feedback: 'Muito bem!', explanation: 'Resposta correta.', skill_code: 'greetings', mastery_score: 60, difficulty_level: 2, next_review_at: '2026-12-08T12:00:00.000Z' });
 });
@@ -440,6 +442,25 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(api.startLesson).toHaveBeenCalledWith('institution-1', `${COURSE_CODES.english}-lesson-1`, COURSE_CODES.english);
   });
 
+  it('apresenta palavras revisadas antes dos exercícios e permite ouvir devagar', async () => {
+    api.prepareLessonVocabulary.mockResolvedValue([{
+      id: 'word-1', locale: 'en-US', word: 'Good morning', translation: 'Bom dia', definition: null,
+      part_of_speech: null, phonetic: null, examples: [],
+    }]);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Inglês' });
+    fireEvent.click(screen.getByRole('button', { name: /Começar do zero/ }));
+    await screen.findByRole('heading', { name: 'Cumprimentos' });
+
+    expect(await screen.findByRole('heading', { name: 'Conheça antes de praticar' })).toBeTruthy();
+    expect(screen.getByText('Good morning')).toBeTruthy();
+    expect(screen.getByText('Bom dia')).toBeTruthy();
+    expect(api.prepareLessonVocabulary).toHaveBeenCalledWith('institution-1', 'session-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning devagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
+    expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
+  });
+
   it('mantém idempotência por resposta, permite corrigir erro e concluir o percurso', async () => {
     const randomUUID = vi.fn().mockReturnValueOnce('placement-attempt-key').mockReturnValueOnce('wrong-attempt-key').mockReturnValueOnce('correct-attempt-key');
     vi.stubGlobal('crypto', { randomUUID });
@@ -484,16 +505,19 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(randomUUID).toHaveBeenCalledTimes(2);
   });
 
-  it('retoma a posição persistida da lição sem reiniciar a introdução', async () => {
+  it('apresenta palavras antes de retomar a posição persistida da lição', async () => {
     api.getMap.mockResolvedValue(makeMap(COURSE_CODES.english, 'IN_PROGRESS'));
     api.startLesson.mockResolvedValue(makeSession(2));
     renderPage();
     await screen.findByRole('heading', { name: 'Inglês' });
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
+    expect(await screen.findByRole('heading', { name: 'Cumprimentos' })).toBeTruthy();
+    expect(screen.getByText('Retomando do desafio 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retomar desafio atual' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retomar desafio atual' }));
     expect(await screen.findByText('Desafio 2 de 7')).toBeTruthy();
     expect(screen.getByText('Monte: “Meu nome é Ana.”')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Começar os desafios' })).toBeNull();
   });
 
   it('abre por teclado, percorre opções, fecha com Escape e clique externo', async () => {

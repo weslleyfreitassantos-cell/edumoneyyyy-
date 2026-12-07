@@ -150,6 +150,8 @@ export interface SaveTecLanguageVocabularyInput {
   cefr_level?: string;
 }
 
+export type TecLanguageLessonWord = Pick<TecLanguageVocabularyEntry, 'id' | 'locale' | 'word' | 'translation' | 'definition' | 'part_of_speech' | 'phonetic' | 'examples'>;
+
 export interface EnglishSkillReview {
   skill_code: string;
   label: string;
@@ -634,6 +636,13 @@ export const tecEnglishService = {
       p_institution_id: institutionId, p_locale: locale, p_status: null, p_limit: limit, p_offset: offset,
     });
     return unwrap(data as TecLanguageVocabularyEntry[] | null, error, 'Não foi possível carregar seu vocabulário.');
+  },
+
+  async prepareLessonVocabulary(institutionId: string, sessionId: string): Promise<TecLanguageLessonWord[]> {
+    const { data, error } = await supabase.rpc('prepare_tec_language_lesson_vocabulary_v1', {
+      p_institution_id: institutionId, p_session_id: sessionId,
+    });
+    return unwrap(data as TecLanguageLessonWord[] | null, error, 'Não foi possível preparar as palavras desta etapa.');
   },
 
   async saveVocabulary(institutionId: string, entry: SaveTecLanguageVocabularyInput): Promise<TecLanguageVocabularyEntry> {
