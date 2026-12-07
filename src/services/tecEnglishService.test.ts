@@ -362,4 +362,13 @@ describe('Tec Idiomas personal vocabulary RPC contract', () => {
       p_institution_id: 'school-1', p_session_id: 'session-1',
     });
   });
+
+  it('reads bounded review history for the selected learner language', async () => {
+    const history = [{ id: 'review-1', word: 'harvest', translation: 'colheita', quality: 5, modality: 'LISTENING', used_hint: false, created_at: '2026-12-07T12:00:00.000Z' }];
+    rpc.mockResolvedValueOnce({ data: history, error: null });
+    await expect(tecEnglishService.getVocabularyReviewHistory('school-1', 'en-US', 12)).resolves.toEqual(history);
+    expect(rpc).toHaveBeenCalledWith('get_tec_language_vocabulary_history_v1', {
+      p_institution_id: 'school-1', p_locale: 'en-US', p_limit: 12,
+    });
+  });
 });

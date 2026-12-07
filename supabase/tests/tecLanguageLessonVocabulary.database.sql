@@ -59,6 +59,7 @@ do $tec_language_lesson_vocabulary_authorized$
 declare
   v_words jsonb;
   v_replay jsonb;
+  v_history jsonb;
 begin
   v_words := public.prepare_tec_language_lesson_vocabulary_v1('92000000-0000-0000-0000-000000000031', '94000000-0000-0000-0000-000000000031');
   if jsonb_typeof(v_words) <> 'array' or jsonb_array_length(v_words) = 0 then
@@ -78,6 +79,25 @@ begin
     raise exception 'Repeated preparation must return the same words without replacing progress';
   end if;
 
+  perform public.record_tec_language_vocabulary_review_v1(
+    '92000000-0000-0000-0000-000000000031',
+    (v_words -> 0 ->> 'id')::uuid,
+    5::smallint,
+    'LISTENING',
+    false
+  );
+  v_history := public.get_tec_language_vocabulary_history_v1('92000000-0000-0000-0000-000000000031', 'en-US', 20);
+  if jsonb_array_length(v_history) <> 1 or v_history -> 0 ->> 'word' <> v_words -> 0 ->> 'word' then
+    raise exception 'Authenticated learner must see their recorded review history';
+  end if;
+
+  begin
+    perform public.get_tec_language_vocabulary_history_v1('92000000-0000-0000-0000-000000000031', 'en-US', 51);
+    raise exception 'Review history must enforce its server-side maximum';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
   begin
     perform count(*) from public.tec_language_vocabulary_v1;
     raise exception 'Authenticated clients must not read vocabulary rows directly';
@@ -92,6 +112,10 @@ select set_config('request.jwt.claim.sub', '91000000-0000-0000-0000-000000000032
 do $tec_language_lesson_vocabulary_isolation$
 declare
 begin
+  if jsonb_array_length(public.get_tec_language_vocabulary_history_v1('92000000-0000-0000-0000-000000000031', 'en-US', 20)) <> 0 then
+    raise exception 'A different student must not see another student vocabulary review history';
+  end if;
+
   begin
     perform public.prepare_tec_language_lesson_vocabulary_v1('92000000-0000-0000-0000-000000000031', '94000000-0000-0000-0000-000000000031');
     raise exception 'A different student must not read another student session';

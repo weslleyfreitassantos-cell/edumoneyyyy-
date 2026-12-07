@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const vocabularyApi = vi.hoisted(() => ({
   getVocabulary: vi.fn(),
+  getVocabularyReviewHistory: vi.fn(),
   saveVocabulary: vi.fn(),
   reviewVocabulary: vi.fn(),
   deleteVocabulary: vi.fn(),
@@ -59,6 +60,23 @@ describe('TecLanguageVocabularyPanel', () => {
     await waitFor(() => expect(vocabularyApi.reviewVocabulary).toHaveBeenCalledWith('institution-a', 'vocab-1', 5, 'READING', false));
     expect(await screen.findByText(/Revisão registrada\. Próxima revisão/)).toBeTruthy();
     expect(screen.getByText('colheita')).toBeTruthy();
+  });
+
+  it('shows review history scoped to the current language and reloads after a new review', async () => {
+    vocabularyApi.getVocabulary.mockResolvedValue([makeEntry()]);
+    vocabularyApi.getVocabularyReviewHistory
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'review-1', word: 'harvest', translation: 'colheita', quality: 5, modality: 'LISTENING', used_hint: false, created_at: '2026-12-07T12:00:00.000Z' }]);
+    vocabularyApi.reviewVocabulary.mockResolvedValue(makeEntry({ status: 'LEARNING', exposures: 1 }));
+    render(<TecLanguageVocabularyPanel institutionId="institution-a" locale="en-US" />);
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    await screen.findByText('harvest');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver histórico de revisões' }));
+    expect(await screen.findByText('Nenhuma revisão registrada neste idioma ainda.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei facilmente' }));
+    expect(await screen.findByText(/percepção 5\/5/)).toBeTruthy();
+    expect(vocabularyApi.getVocabularyReviewHistory).toHaveBeenCalledWith('institution-a', 'en-US');
   });
 
   it('keeps saved progress visible when loading fails instead of reporting an empty notebook', async () => {

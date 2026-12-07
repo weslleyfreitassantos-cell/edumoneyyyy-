@@ -42,6 +42,10 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
   const [modality, setModality] = useState<'READING' | 'LISTENING' | 'WRITTEN' | 'SPEAKING'>('READING');
   const [deleteId, setDeleteId] = useState('');
   const [reviewedNowId, setReviewedNowId] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [reviewHistory, setReviewHistory] = useState<Awaited<ReturnType<typeof tecEnglishService.getVocabularyReviewHistory>>>([]);
+  const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [speechText, setSpeechText] = useState('');
@@ -70,6 +74,21 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
     });
     return () => { active = false; };
   }, [expanded, institutionId, locale, reloadVersion]);
+
+  useEffect(() => {
+    if (!historyOpen || !institutionId) return;
+    let active = true;
+    setHistoryStatus('loading');
+    void tecEnglishService.getVocabularyReviewHistory(institutionId, locale).then((history) => {
+      if (!active) return;
+      setReviewHistory(history);
+      setHistoryStatus('ready');
+    }).catch(() => {
+      if (!active) return;
+      setHistoryStatus('error');
+    });
+    return () => { active = false; };
+  }, [historyOpen, historyVersion, institutionId, locale]);
 
   useEffect(() => () => {
     const recognition = recognitionRef.current;
@@ -134,6 +153,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
       setEntries((current) => current.map((item) => item.id === reviewed.id ? reviewed : item));
       setRevealed((current) => current.includes(entry.id) ? current : [...current, entry.id]);
       setReviewedNowId(entry.id);
+      setHistoryVersion((version) => version + 1);
       setMessage(`Revisão registrada. Próxima revisão: ${new Date(reviewed.next_review_at).toLocaleDateString('pt-BR')}.`);
     } catch {
       setError('Não foi possível registrar a revisão. Seu progresso anterior foi preservado.');
@@ -260,6 +280,15 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
               <option value="READING">Leitura</option><option value="LISTENING">Escuta</option><option value="WRITTEN">Escrita</option><option value="SPEAKING">Fala</option>
             </select>
           </label>
+          <div className="mt-4 border-y border-slate-200 py-3 dark:border-slate-700">
+            <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="min-h-10 text-sm font-bold text-sky-800 hover:underline dark:text-sky-200">{historyOpen ? 'Ocultar histórico de revisões' : 'Ver histórico de revisões'}</button>
+            {historyOpen ? <div className="mt-2" aria-live="polite">
+              {historyStatus === 'loading' ? <p role="status" className="text-sm text-slate-600 dark:text-slate-300">Carregando histórico…</p> : null}
+              {historyStatus === 'error' ? <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-rose-800 dark:text-rose-200"><span>Não foi possível carregar o histórico.</span><button type="button" onClick={() => setHistoryVersion((version) => version + 1)} className="min-h-9 rounded-md border border-current px-2 font-bold">Tentar novamente</button></div> : null}
+              {historyStatus === 'ready' && reviewHistory.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">Nenhuma revisão registrada neste idioma ainda.</p> : null}
+              {historyStatus === 'ready' && reviewHistory.length > 0 ? <ul className="space-y-2">{reviewHistory.map((event) => <li key={event.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"><span className="min-w-0"><strong className="break-words">{event.word}</strong><span className="ml-2 text-slate-600 dark:text-slate-300">{event.translation}</span><span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">{event.modality === 'READING' ? 'Leitura' : event.modality === 'LISTENING' ? 'Escuta' : event.modality === 'WRITTEN' ? 'Escrita' : 'Fala'} · {event.used_hint ? 'com apoio' : 'sem apoio'} · percepção {event.quality}/5</span></span><time className="shrink-0 text-xs text-slate-500 dark:text-slate-400" dateTime={event.created_at}>{new Date(event.created_at).toLocaleString('pt-BR')}</time></li>)}</ul> : null}
+            </div> : null}
+          </div>
           {status === 'loading' ? <p role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">Carregando palavras…</p> : null}
           {status === 'error' ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2" role="alert"><span className="text-sm text-rose-800 dark:text-rose-200">{error}</span><button type="button" onClick={() => setReloadVersion((value) => value + 1)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-bold dark:border-slate-700">Tentar novamente</button></div> : null}
           {status === 'ready' && visibleEntries.length === 0 ? <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{entries.length ? 'Nenhuma palavra corresponde a este filtro.' : 'Seu caderno ainda está vazio.'}</p> : null}

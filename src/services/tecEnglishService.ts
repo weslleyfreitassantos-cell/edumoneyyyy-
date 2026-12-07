@@ -152,6 +152,16 @@ export interface SaveTecLanguageVocabularyInput {
 
 export type TecLanguageLessonWord = Pick<TecLanguageVocabularyEntry, 'id' | 'locale' | 'word' | 'translation' | 'definition' | 'part_of_speech' | 'phonetic' | 'examples'>;
 
+export interface TecLanguageVocabularyReviewEvent {
+  id: string;
+  word: string;
+  translation: string;
+  quality: number;
+  modality: TecLanguageVocabularyModality;
+  used_hint: boolean;
+  created_at: string;
+}
+
 export interface EnglishSkillReview {
   skill_code: string;
   label: string;
@@ -643,6 +653,13 @@ export const tecEnglishService = {
       p_institution_id: institutionId, p_session_id: sessionId,
     });
     return unwrap(data as TecLanguageLessonWord[] | null, error, 'Não foi possível preparar as palavras desta etapa.');
+  },
+
+  async getVocabularyReviewHistory(institutionId: string, locale: TecLanguageLocale, limit = 20): Promise<TecLanguageVocabularyReviewEvent[]> {
+    const { data, error } = await supabase.rpc('get_tec_language_vocabulary_history_v1', {
+      p_institution_id: institutionId, p_locale: locale, p_limit: limit,
+    });
+    return unwrap(data as TecLanguageVocabularyReviewEvent[] | null, error, 'Não foi possível carregar o histórico de revisões.');
   },
 
   async saveVocabulary(institutionId: string, entry: SaveTecLanguageVocabularyInput): Promise<TecLanguageVocabularyEntry> {
