@@ -319,6 +319,8 @@ describe('Tec Idiomas learning milestones', () => {
     const earned = getTecLanguageAchievements({ completedLessons: 5, xp: 100, currentStreak: 3, longestStreak: 7 });
     expect(earned.every((item) => item.achieved)).toBe(true);
     expect(earned.map((item) => item.id)).toEqual(['first-lesson', 'five-lessons', 'hundred-xp', 'three-day-streak', 'seven-day-record']);
+    expect(earned.map((item) => item.progress)).toEqual([1, 5, 100, 3, 7]);
+    expect(getTecLanguageAchievements({ completedLessons: 2, xp: 35, currentStreak: 1, longestStreak: 4 }).map((item) => item.progress)).toEqual([1, 2, 35, 1, 4]);
   });
 });
 

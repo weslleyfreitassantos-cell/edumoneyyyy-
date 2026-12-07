@@ -86,15 +86,18 @@ export interface TecLanguageAchievement {
   title: string;
   description: string;
   achieved: boolean;
+  progress: number;
+  target: number;
 }
 
 export function getTecLanguageAchievements(progress: { completedLessons: number; xp: number; currentStreak: number; longestStreak: number }): TecLanguageAchievement[] {
+  const bounded = (value: number, target: number) => Math.min(target, Math.max(0, value));
   return [
-    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', achieved: progress.completedLessons >= 1 },
-    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', achieved: progress.completedLessons >= 5 },
-    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', achieved: progress.xp >= 100 },
-    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', achieved: progress.currentStreak >= 3 },
-    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', achieved: progress.longestStreak >= 7 },
+    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', progress: bounded(progress.completedLessons, 1), target: 1, achieved: progress.completedLessons >= 1 },
+    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', progress: bounded(progress.completedLessons, 5), target: 5, achieved: progress.completedLessons >= 5 },
+    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', progress: bounded(progress.xp, 100), target: 100, achieved: progress.xp >= 100 },
+    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', progress: bounded(progress.currentStreak, 3), target: 3, achieved: progress.currentStreak >= 3 },
+    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', progress: bounded(progress.longestStreak, 7), target: 7, achieved: progress.longestStreak >= 7 },
   ];
 }
 

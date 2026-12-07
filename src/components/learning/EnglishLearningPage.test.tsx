@@ -26,11 +26,11 @@ vi.mock('../../contexts/InstitutionContext', () => ({ useInstitution: () => ({ c
 vi.mock('../../services/tecEnglishService', () => ({
   tecEnglishService: api,
   getTecLanguageAchievements: ({ completedLessons, xp, currentStreak, longestStreak }: { completedLessons: number; xp: number; currentStreak: number; longestStreak: number }) => [
-    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', achieved: completedLessons >= 1 },
-    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', achieved: completedLessons >= 5 },
-    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', achieved: xp >= 100 },
-    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', achieved: currentStreak >= 3 },
-    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', achieved: longestStreak >= 7 },
+    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', progress: Math.min(completedLessons, 1), target: 1, achieved: completedLessons >= 1 },
+    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', progress: Math.min(completedLessons, 5), target: 5, achieved: completedLessons >= 5 },
+    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', progress: Math.min(xp, 100), target: 100, achieved: xp >= 100 },
+    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', progress: Math.min(currentStreak, 3), target: 3, achieved: currentStreak >= 3 },
+    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', progress: Math.min(longestStreak, 7), target: 7, achieved: longestStreak >= 7 },
   ],
   tecLanguagePlacementCourseCode: (locale: string) => locale === 'es-ES' ? 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER' : locale === 'ko-KR' ? 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER' : 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',
   tecLanguageDisplayName: (code?: string) => code?.includes('SPANISH') ? 'Espanhol' : code?.includes('KOREAN') ? 'Coreano' : 'Inglês',
