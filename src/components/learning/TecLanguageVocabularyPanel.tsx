@@ -37,6 +37,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
   const [partOfSpeech, setPartOfSpeech] = useState('');
   const [examplesText, setExamplesText] = useState('');
   const [revealed, setRevealed] = useState<string[]>([]);
+  const [revealedListeningWords, setRevealedListeningWords] = useState<string[]>([]);
   const [busyId, setBusyId] = useState('');
   const [hasMore, setHasMore] = useState(false);
   const [modality, setModality] = useState<'READING' | 'LISTENING' | 'WRITTEN' | 'SPEAKING'>('READING');
@@ -57,6 +58,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
   useEffect(() => {
     setEntries([]);
     setRevealed([]);
+    setRevealedListeningWords([]);
     setStatus('idle');
     if (!expanded || !institutionId) return;
     let active = true;
@@ -276,7 +278,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
             </label>
           </div>
           <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Modo de revisão
-            <select aria-label="Modo de revisão" value={modality} onChange={(event) => setModality(event.target.value as typeof modality)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-950">
+            <select aria-label="Modo de revisão" value={modality} onChange={(event) => { setModality(event.target.value as typeof modality); setRevealedListeningWords([]); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-950">
               <option value="READING">Leitura</option><option value="LISTENING">Escuta</option><option value="WRITTEN">Escrita</option><option value="SPEAKING">Fala</option>
             </select>
           </label>
@@ -295,14 +297,16 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
           <ul className="mt-3 space-y-3">
             {visibleEntries.map((entry) => {
               const isRevealed = revealed.includes(entry.id);
+              const listeningHidden = modality === 'LISTENING' && !revealedListeningWords.includes(entry.id);
               return (
                 <li key={entry.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="break-words text-lg font-extrabold text-slate-950 dark:text-white">{entry.word}</p><p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{statusLabel[entry.status]} · {entry.exposures} {entry.exposures === 1 ? 'revisão' : 'revisões'} · domínio estimado {Math.round(entry.mastery_score)}%</p>{entry.phonetic ? <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{entry.phonetic}</p> : null}</div>
-                    <button type="button" onClick={() => playWord(entry)} aria-label={`Ouvir ${entry.word}`} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-sky-800 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-sky-200 dark:hover:bg-slate-800"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>
+                    <div className="min-w-0"><p className="break-words text-lg font-extrabold text-slate-950 dark:text-white">{listeningHidden ? 'Ouça a palavra e lembre o significado.' : entry.word}</p><p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{statusLabel[entry.status]} · {entry.exposures} {entry.exposures === 1 ? 'revisão' : 'revisões'} · domínio estimado {Math.round(entry.mastery_score)}%</p>{!listeningHidden && entry.phonetic ? <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{entry.phonetic}</p> : null}</div>
+                    <button type="button" onClick={() => playWord(entry)} aria-label={listeningHidden ? 'Ouvir palavra' : `Ouvir ${entry.word}`} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-sky-800 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-sky-200 dark:hover:bg-slate-800"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>
                   </div>
-                  {entry.definition ? <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{entry.definition}</p> : null}
-                  {entry.examples.map((example, index) => <p key={`${entry.id}-${index}`} className="mt-2 text-sm text-slate-600 dark:text-slate-300">{example.sentence}{example.translation ? ` · ${example.translation}` : ''}</p>)}
+                  {listeningHidden ? <button type="button" onClick={() => setRevealedListeningWords((current) => [...current, entry.id])} className="mt-2 min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Mostrar palavra</button> : null}
+                  {!listeningHidden && entry.definition ? <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{entry.definition}</p> : null}
+                  {!listeningHidden ? entry.examples.map((example, index) => <p key={`${entry.id}-${index}`} className="mt-2 text-sm text-slate-600 dark:text-slate-300">{example.sentence}{example.translation ? ` · ${example.translation}` : ''}</p>) : null}
                   {isRevealed ? <p className="mt-3 rounded-lg bg-sky-50 p-3 font-semibold text-sky-950 dark:bg-sky-950/40 dark:text-sky-100">{entry.translation}</p> : null}
                   {modality === 'SPEAKING' ? <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button type="button" disabled={recognizing} onClick={() => captureSpeech(entry)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-sky-300 px-3 text-sm font-bold text-sky-900 hover:bg-sky-50 disabled:opacity-50 dark:border-sky-900 dark:text-sky-200"><Mic className="h-4 w-4" aria-hidden="true" />Praticar fala</button>

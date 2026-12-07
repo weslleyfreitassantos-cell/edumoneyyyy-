@@ -98,11 +98,11 @@ describe('TecLanguageVocabularyPanel', () => {
     await screen.findByText('harvest');
 
     fireEvent.change(screen.getByLabelText('Modo de revisão'), { target: { value: 'LISTENING' } });
-    const harvestRow = screen.getByText('harvest').closest('li')!;
+    const harvestRow = screen.getAllByText('Ouça a palavra e lembre o significado.')[0].closest('li')!;
     fireEvent.click(within(harvestRow).getByRole('button', { name: 'Lembrei com esforço' }));
     await waitFor(() => expect(vocabularyApi.reviewVocabulary).toHaveBeenCalledWith('institution-a', 'vocab-1', 3, 'LISTENING', false));
 
-    const orchardRow = screen.getByText('orchard').closest('li')!;
+    const orchardRow = screen.getAllByText('Ouça a palavra e lembre o significado.')[1].closest('li')!;
     fireEvent.click(within(orchardRow).getByRole('button', { name: 'Ver tradução sem revisar' }));
     fireEvent.click(within(orchardRow).getByRole('button', { name: 'Registrar com facilidade' }));
     await waitFor(() => expect(vocabularyApi.reviewVocabulary).toHaveBeenLastCalledWith('institution-a', 'vocab-2', 5, 'LISTENING', true));
@@ -112,6 +112,20 @@ describe('TecLanguageVocabularyPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar remoção' }));
     await waitFor(() => expect(vocabularyApi.deleteVocabulary).toHaveBeenCalledWith('institution-a', 'vocab-1'));
     await waitFor(() => expect(screen.queryByText('harvest')).toBeNull());
+  });
+
+  it('starts listening practice with audio instead of showing the target word', async () => {
+    vocabularyApi.getVocabulary.mockResolvedValue([makeEntry()]);
+    render(<TecLanguageVocabularyPanel institutionId="institution-a" locale="en-US" />);
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    await screen.findByText('harvest');
+    const entry = screen.getByText('harvest').closest('li')!;
+    fireEvent.change(screen.getByLabelText('Modo de revisão'), { target: { value: 'LISTENING' } });
+
+    expect(within(entry).queryByText('harvest')).toBeNull();
+    expect(within(entry).getByText('Ouça a palavra e lembre o significado.')).toBeTruthy();
+    fireEvent.click(within(entry).getByRole('button', { name: 'Mostrar palavra' }));
+    expect(within(entry).getByText('harvest')).toBeTruthy();
   });
 
   it('loads vocabulary in pages without replacing earlier words', async () => {
