@@ -461,6 +461,17 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
   });
 
+  it('permite iniciar a atividade se a consulta de apresentação de palavras não responder', async () => {
+    api.prepareLessonVocabulary.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Inglês' });
+    fireEvent.click(screen.getByRole('button', { name: /Começar do zero/ }));
+    await screen.findByRole('heading', { name: 'Cumprimentos' });
+    expect(await screen.findByText('Preparando as palavras desta etapa…')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pular apresentação e iniciar' }));
+    expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
+  });
+
   it('mantém idempotência por resposta, permite corrigir erro e concluir o percurso', async () => {
     const randomUUID = vi.fn().mockReturnValueOnce('placement-attempt-key').mockReturnValueOnce('wrong-attempt-key').mockReturnValueOnce('correct-attempt-key');
     vi.stubGlobal('crypto', { randomUUID });
