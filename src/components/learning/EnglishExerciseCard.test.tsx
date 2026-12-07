@@ -119,7 +119,7 @@ describe('EnglishExerciseCard', () => {
 
       constructor(readonly text: string) {}
     }
-    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [] };
+    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [{ lang: 'es-ES', name: 'Voz espanhola', voiceURI: 'es-voice' }] as SpeechSynthesisVoice[] };
     vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
     Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis });
     const exercise: EnglishExercise = {
@@ -128,9 +128,11 @@ describe('EnglishExerciseCard', () => {
     };
     render(<EnglishExerciseCard exercise={exercise} courseCode="TEC_SPANISH_FOUNDATIONS_V1" resetToken={0} onSubmit={vi.fn()} />);
 
+    fireEvent.change(screen.getByLabelText('Voz do áudio'), { target: { value: 'es-voice' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir novamente' }));
     expect(synthesis.speak).toHaveBeenCalledOnce();
     expect(synthesis.speak.mock.calls[0][0].lang).toBe('es-ES');
+    expect(synthesis.speak.mock.calls[0][0].voice.voiceURI).toBe('es-voice');
     fireEvent.click(screen.getByRole('button', { name: 'Parar áudio' }));
     expect(synthesis.cancel).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('button', { name: 'Parar áudio' })).toBeNull();

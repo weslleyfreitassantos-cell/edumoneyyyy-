@@ -25,6 +25,13 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ profile: { id: 
 vi.mock('../../contexts/InstitutionContext', () => ({ useInstitution: () => ({ currentInstitutionId: identity.institutionId }) }));
 vi.mock('../../services/tecEnglishService', () => ({
   tecEnglishService: api,
+  getTecLanguageAchievements: ({ completedLessons, xp, currentStreak, longestStreak }: { completedLessons: number; xp: number; currentStreak: number; longestStreak: number }) => [
+    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', achieved: completedLessons >= 1 },
+    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', achieved: completedLessons >= 5 },
+    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', achieved: xp >= 100 },
+    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', achieved: currentStreak >= 3 },
+    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', achieved: longestStreak >= 7 },
+  ],
   tecLanguagePlacementCourseCode: (locale: string) => locale === 'es-ES' ? 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER' : locale === 'ko-KR' ? 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER' : 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',
   tecLanguageDisplayName: (code?: string) => code?.includes('SPANISH') ? 'Espanhol' : code?.includes('KOREAN') ? 'Coreano' : 'Inglês',
   tecLanguageLocale: (code?: string) => code?.includes('SPANISH') ? 'es-ES' : code?.includes('KOREAN') ? 'ko-KR' : 'en-US',
@@ -134,7 +141,7 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(await screen.findByText('1 revisão para hoje')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Revisar Cumprimentos' }));
     expect(await screen.findByRole('heading', { name: 'Cumprimentos' })).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button').find((button) => button.getAttribute('type') === 'button' && button.textContent?.includes('Good morning'))!);
+    fireEvent.click(screen.getAllByRole('button').find((button) => button.getAttribute('aria-pressed') === 'false' && button.textContent?.includes('Good morning, class.'))!);
     fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
 
     expect(await screen.findByText('Próxima revisão: 08/12/2026 · domínio 60%')).toBeTruthy();

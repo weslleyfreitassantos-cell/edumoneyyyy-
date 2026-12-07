@@ -81,6 +81,23 @@ export interface EnglishLearningHome {
   stats: EnglishCourseMap['stats'];
 }
 
+export interface TecLanguageAchievement {
+  id: string;
+  title: string;
+  description: string;
+  achieved: boolean;
+}
+
+export function getTecLanguageAchievements(progress: { completedLessons: number; xp: number; currentStreak: number; longestStreak: number }): TecLanguageAchievement[] {
+  return [
+    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', achieved: progress.completedLessons >= 1 },
+    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', achieved: progress.completedLessons >= 5 },
+    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', achieved: progress.xp >= 100 },
+    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', achieved: progress.currentStreak >= 3 },
+    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', achieved: progress.longestStreak >= 7 },
+  ];
+}
+
 export type TecLanguageVocabularyStatus = 'NEW' | 'LEARNING' | 'FAMILIAR' | 'LEARNED' | 'NEEDS_REVIEW';
 export type TecLanguageVocabularyModality = 'READING' | 'LISTENING' | 'WRITTEN' | 'SPEAKING';
 

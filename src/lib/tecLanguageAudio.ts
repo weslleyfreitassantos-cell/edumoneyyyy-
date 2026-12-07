@@ -2,6 +2,7 @@ export interface LanguageAudioRequest {
   text: string;
   locale: string;
   rate?: number;
+  voiceId?: string;
   onError?: () => void;
   onEnd?: () => void;
 }
@@ -13,6 +14,40 @@ export interface LanguageAudioProvider {
 }
 
 const AUTO_PLAY_KEY = 'tec-escola:tec-idiomas:audio-auto-play:v1';
+const VOICE_KEY_PREFIX = 'tec-escola:tec-idiomas:audio-voice:v1:';
+
+export interface LanguageAudioVoice {
+  id: string;
+  name: string;
+  locale: string;
+}
+
+export function getLanguageAudioVoices(locale: string): LanguageAudioVoice[] {
+  if (!supportsSpeechSynthesis()) return [];
+  const language = locale.toLowerCase().split('-')[0];
+  return window.speechSynthesis.getVoices()
+    .filter((voice) => voice.lang.toLowerCase() === locale.toLowerCase() || voice.lang.toLowerCase().split('-')[0] === language)
+    .map((voice) => ({ id: voice.voiceURI || voice.name, name: voice.name, locale: voice.lang }));
+}
+
+export function getLanguageAudioVoice(locale: string): string {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(`${VOICE_KEY_PREFIX}${locale.toLowerCase()}`) ?? '' : '';
+  } catch {
+    return '';
+  }
+}
+
+export function setLanguageAudioVoice(locale: string, voiceId: string): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const key = `${VOICE_KEY_PREFIX}${locale.toLowerCase()}`;
+    if (voiceId) window.localStorage.setItem(key, voiceId);
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Voice selection is an optional browser preference.
+  }
+}
 
 export function getLanguageAudioAutoPlay(): boolean {
   try {
@@ -37,7 +72,7 @@ function supportsSpeechSynthesis(): boolean {
 }
 
 const browserSpeechProvider: LanguageAudioProvider = {
-  play({ text, locale, rate = 1, onError, onEnd }) {
+  play({ text, locale, rate = 1, voiceId, onError, onEnd }) {
     if (!text.trim() || !supportsSpeechSynthesis()) return false;
 
     const synthesis = window.speechSynthesis;
@@ -48,7 +83,9 @@ const browserSpeechProvider: LanguageAudioProvider = {
 
     const language = locale.toLowerCase().split('-')[0];
     const voices = synthesis.getVoices();
-    utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === locale.toLowerCase())
+    const preferredVoiceId = voiceId || getLanguageAudioVoice(locale);
+    utterance.voice = voices.find((voice) => preferredVoiceId && (voice.voiceURI === preferredVoiceId || voice.name === preferredVoiceId))
+      ?? voices.find((voice) => voice.lang.toLowerCase() === locale.toLowerCase())
       ?? voices.find((voice) => voice.lang.toLowerCase().split('-')[0] === language)
       ?? null;
     utterance.onerror = () => onError?.();

@@ -5,6 +5,7 @@ const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('../lib/supabaseClient', () => ({ supabase: { rpc } }));
 
 import {
+  getTecLanguageAchievements,
   orderTecLanguageCourses,
   TEC_IDIOMAS_V3_COURSES,
   TEC_IDIOMAS_V4_COURSES,
@@ -309,6 +310,15 @@ describe('Tec Idiomas beginner path compatibility', () => {
     expect(second.course.code).toBe(legacyCode);
     expect(second.units[0].lessons[0].status).toBe('AVAILABLE');
     expect(second.stats.xp).toBe(0);
+  });
+});
+
+describe('Tec Idiomas learning milestones', () => {
+  it('derives achievements only from persisted learning totals and streaks', () => {
+    expect(getTecLanguageAchievements({ completedLessons: 0, xp: 0, currentStreak: 0, longestStreak: 0 }).every((item) => !item.achieved)).toBe(true);
+    const earned = getTecLanguageAchievements({ completedLessons: 5, xp: 100, currentStreak: 3, longestStreak: 7 });
+    expect(earned.every((item) => item.achieved)).toBe(true);
+    expect(earned.map((item) => item.id)).toEqual(['first-lesson', 'five-lessons', 'hundred-xp', 'three-day-streak', 'seven-day-record']);
   });
 });
 

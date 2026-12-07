@@ -4,7 +4,7 @@ import { Mic, Square, Volume2, X } from 'lucide-react';
 import { tecLanguageLocale, tecLanguageName } from '../../lib/tecLanguage';
 import { koreanRomanizedText } from '../../lib/koreanRomanization';
 import { seededExerciseOrder } from '../../lib/tecEnglishExerciseOrder';
-import { getLanguageAudioAutoPlay, playLanguageAudio, setLanguageAudioAutoPlay, stopLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioAutoPlay, getLanguageAudioVoice, getLanguageAudioVoices, playLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioVoice, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import { getLanguageSpeechRecognition, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
 import type { EnglishExercise } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
@@ -19,20 +19,22 @@ interface EnglishExerciseCardProps {
 }
 
 export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed = exercise.id, resetToken, disabled = false, onSubmit }: EnglishExerciseCardProps) {
+  const languageLocale = tecLanguageLocale(courseCode, exercise.skill_code);
+  const languageName = tecLanguageName(courseCode, exercise.skill_code);
+  const showKoreanRomanization = languageLocale === 'ko-KR';
   const [choice, setChoice] = useState('');
   const [typedAnswer, setTypedAnswer] = useState('');
   const [selectedWords, setSelectedWords] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Record<string, string>>({});
   const [rate, setRate] = useState(1);
   const [autoPlay, setAutoPlay] = useState(getLanguageAudioAutoPlay);
+  const [availableVoices, setAvailableVoices] = useState(() => getLanguageAudioVoices(languageLocale));
+  const [voiceId, setVoiceId] = useState(() => getLanguageAudioVoice(languageLocale));
   const [localError, setLocalError] = useState('');
   const [speechMessage, setSpeechMessage] = useState('');
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const recognitionRef = useRef<LanguageSpeechRecognition | null>(null);
-  const languageLocale = tecLanguageLocale(courseCode, exercise.skill_code);
-  const languageName = tecLanguageName(courseCode, exercise.skill_code);
-  const showKoreanRomanization = languageLocale === 'ko-KR';
   const optionOrder = useMemo(
     () => seededExerciseOrder(exercise.options.length, `${attemptSeed}:${exercise.id}:options`),
     [attemptSeed, exercise.id, exercise.options.length],
@@ -43,6 +45,18 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   );
 
   const speechRecognition = useMemo(getLanguageSpeechRecognition, []);
+
+  useEffect(() => {
+    const updateVoices = () => {
+      setAvailableVoices(getLanguageAudioVoices(languageLocale));
+      setVoiceId(getLanguageAudioVoice(languageLocale));
+    };
+    updateVoices();
+    if (!('speechSynthesis' in window) || typeof window.speechSynthesis.addEventListener !== 'function') return;
+    const synthesis = window.speechSynthesis;
+    synthesis.addEventListener('voiceschanged', updateVoices);
+    return () => synthesis.removeEventListener('voiceschanged', updateVoices);
+  }, [languageLocale]);
 
   useEffect(() => {
     const activeRecognition = recognitionRef.current;
@@ -84,12 +98,12 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   useEffect(() => {
     if (!autoPlay || !exercise.audio_text) return;
     const timer = window.setTimeout(() => {
-      const started = playLanguageAudio({ text: exercise.audio_text!, locale: languageLocale, rate });
+      const started = playLanguageAudio({ text: exercise.audio_text!, locale: languageLocale, rate, voiceId });
       setAudioPlaying(started);
       if (started) setSpeechMessage(`Reproduzindo automaticamente em ${languageName}.`);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [autoPlay, exercise.id, exercise.audio_text, languageLocale, languageName, rate]);
+  }, [autoPlay, exercise.id, exercise.audio_text, languageLocale, languageName, rate, voiceId]);
 
   function playAudio() {
     if (!exercise.audio_text) {
@@ -100,6 +114,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       text: exercise.audio_text,
       locale: languageLocale,
       rate,
+      voiceId,
       onError: () => {
         setAudioPlaying(false);
         setSpeechMessage('Não foi possível reproduzir o áudio. Você ainda pode ler a frase e responder por escrito.');
@@ -225,6 +240,16 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
             }} className="h-4 w-4 accent-sky-700" />
             Reproduzir automaticamente
           </label>
+          {availableVoices.length > 0 ? <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Voz
+            <select aria-label="Voz do áudio" value={voiceId} onChange={(event) => {
+              setVoiceId(event.target.value);
+              setLanguageAudioVoice(languageLocale, event.target.value);
+            }} className="min-h-10 max-w-52 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900">
+              <option value="">Automática</option>
+              {availableVoices.map((voice) => <option key={voice.id} value={voice.id}>{voice.name} ({voice.locale})</option>)}
+            </select>
+          </label> : null}
         </div>
       ) : null}
 

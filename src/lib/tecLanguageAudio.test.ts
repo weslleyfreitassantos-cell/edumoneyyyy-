@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { configureLanguageAudioProvider, getLanguageAudioAutoPlay, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, stopLanguageAudio } from './tecLanguageAudio';
+import { configureLanguageAudioProvider, getLanguageAudioAutoPlay, getLanguageAudioVoice, getLanguageAudioVoices, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioVoice, stopLanguageAudio } from './tecLanguageAudio';
 
 class MockUtterance {
   lang = '';
@@ -17,6 +17,7 @@ const originalUtterance = globalThis.SpeechSynthesisUtterance;
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.clear();
   Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: originalUtterance });
 });
 
@@ -43,6 +44,22 @@ describe('Tec Idiomas audio provider', () => {
     expect(getLanguageAudioAutoPlay()).toBe(true);
     setLanguageAudioAutoPlay(false);
     expect(getLanguageAudioAutoPlay()).toBe(false);
+  });
+
+  it('persists the selected regional voice and honors it over automatic voice matching', () => {
+    const voices = [
+      { lang: 'es-MX', name: 'Voz latino-americana', voiceURI: 'es-mx-voice' },
+      { lang: 'es-ES', name: 'Voz espanhola', voiceURI: 'es-es-voice' },
+    ] as SpeechSynthesisVoice[];
+    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => voices };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: MockUtterance });
+    setLanguageAudioVoice('es-ES', 'es-mx-voice');
+
+    expect(getLanguageAudioVoice('es-ES')).toBe('es-mx-voice');
+    expect(getLanguageAudioVoices('es-ES').map((voice) => voice.id)).toEqual(['es-mx-voice', 'es-es-voice']);
+    playLanguageAudio({ text: 'Hola', locale: 'es-ES' });
+    expect((synthesis.speak.mock.calls[0][0] as MockUtterance).voice?.voiceURI).toBe('es-mx-voice');
   });
 
   it('cancels previous audio and selects the exact regional voice', () => {

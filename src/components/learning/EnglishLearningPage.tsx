@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, Clock3, Flame, LockKeyhole, Play, RotateCcw, Settings2, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Clock3, Flame, LockKeyhole, Play, RotateCcw, Settings2, Sparkles, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '../../contexts/AuthContext';
@@ -20,7 +20,7 @@ import {
 import EnglishExerciseCard from './EnglishExerciseCard';
 import LanguageCourseSwitcher from './LanguageCourseSwitcher';
 import TecLanguageVocabularyPanel from './TecLanguageVocabularyPanel';
-import { tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
+import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
 import type { TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
@@ -344,6 +344,12 @@ export default function EnglishLearningPage() {
   const totalLessons = selectedCourseMaps.reduce((sum, course) => sum + course.total_lessons, 0);
   const completedLessons = selectedCourseMaps.reduce((sum, course) => sum + course.completed_lessons, 0);
   const totalXp = selectedCourseMaps.reduce((sum, course) => sum + course.stats.xp, 0);
+  const learningAchievements = getTecLanguageAchievements({
+    completedLessons,
+    xp: totalXp,
+    currentStreak: Math.max(0, ...selectedCourseMaps.map((course) => course.stats.current_streak)),
+    longestStreak: Math.max(0, ...selectedCourseMaps.map((course) => course.stats.longest_streak)),
+  });
   const progressPercent = totalLessons > 0
     ? Math.round((completedLessons / totalLessons) * 100)
     : 0;
@@ -892,6 +898,17 @@ export default function EnglishLearningPage() {
           </div>
         ) : null}
       </header>
+
+      {!loading && selectedCourseMaps.length > 0 ? <section aria-labelledby="tec-language-achievements-title" className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-900 dark:bg-slate-900 sm:p-5">
+        <div className="flex items-center gap-2"><Trophy className="h-5 w-5 text-amber-600 dark:text-amber-300" aria-hidden="true" /><h2 id="tec-language-achievements-title" className="font-extrabold text-slate-950 dark:text-white">Marcos de aprendizagem</h2></div>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {learningAchievements.map((achievement) => <li key={achievement.id} className={`flex min-w-0 items-start gap-3 rounded-xl border p-3 ${achievement.achieved ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50'}`}>
+            <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${achievement.achieved ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}><Check className="h-4 w-4" aria-hidden="true" /></span>
+            <span className="min-w-0"><span className="block font-bold text-slate-900 dark:text-white">{achievement.title}</span><span className="text-xs text-slate-600 dark:text-slate-300">{achievement.description}</span></span>
+            <span className="sr-only">{achievement.achieved ? 'Conquistado' : 'Ainda não conquistado'}</span>
+          </li>)}
+        </ul>
+      </section> : null}
 
       {settingsOpen && activeCourse ? (
         <section id="tec-idiomas-course-settings" aria-label="Configurações do curso" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
