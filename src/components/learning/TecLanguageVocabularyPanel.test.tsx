@@ -120,7 +120,7 @@ describe('TecLanguageVocabularyPanel', () => {
     expect(screen.queryByText('harvest')).toBeNull();
   });
 
-  it('captures optional speech practice as a transcript without presenting a pronunciation score', async () => {
+  it('compares speech recognition text with the target without presenting it as phonetic scoring', async () => {
     let recognition: { lang: string; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void } | undefined;
     class MockRecognition {
       lang = '';
@@ -142,8 +142,31 @@ describe('TecLanguageVocabularyPanel', () => {
     expect(recognition?.start).toHaveBeenCalledOnce();
     recognition?.onresult?.({ results: [[{ transcript: 'harvest' }]] });
     expect(await screen.findByText(/O navegador reconheceu:/)).toBeTruthy();
-    expect(screen.getByText(/não é uma nota de pronúncia/)).toBeTruthy();
+    expect(screen.getByText(/O texto corresponde à palavra-alvo/)).toBeTruthy();
+    expect(screen.getByText(/não a qualidade fonética/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Parar microfone' }));
     expect(recognition?.stop).toHaveBeenCalledOnce();
+  });
+
+  it('reports when the recognized text differs from the target word', async () => {
+    let recognition: { onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; start: () => void } | undefined;
+    class MockRecognition {
+      lang = '';
+      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() { recognition = this; }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition });
+    vocabularyApi.getVocabulary.mockResolvedValue([makeEntry()]);
+    render(<TecLanguageVocabularyPanel institutionId="institution-a" locale="en-US" />);
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    await screen.findByText('harvest');
+    fireEvent.change(screen.getByLabelText('Modo de revisão'), { target: { value: 'SPEAKING' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar fala' }));
+    recognition?.onresult?.({ results: [[{ transcript: 'heart' }]] });
+    expect(await screen.findByText(/O texto não corresponde à palavra-alvo/)).toBeTruthy();
   });
 });

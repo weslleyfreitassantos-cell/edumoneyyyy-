@@ -19,6 +19,10 @@ const statusLabel: Record<TecLanguageVocabularyStatus, string> = {
   NEEDS_REVIEW: 'Precisa revisar',
 };
 
+function comparableSpeechText(value: string): string {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+}
+
 export default function TecLanguageVocabularyPanel({ institutionId, locale }: TecLanguageVocabularyPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const [entries, setEntries] = useState<TecLanguageVocabularyEntry[]>([]);
@@ -41,6 +45,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [speechText, setSpeechText] = useState('');
+  const [speechMatchesTarget, setSpeechMatchesTarget] = useState<boolean | null>(null);
   const [recognizing, setRecognizing] = useState(false);
   const recognitionRef = useRef<LanguageSpeechRecognition | null>(null);
   const speechRecognition = getLanguageSpeechRecognition();
@@ -187,7 +192,9 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
       const transcript = event.results[0]?.[0]?.transcript?.trim();
       if (transcript) {
         setSpeechText(transcript);
-        setMessage('Transcrição disponível para você conferir. Ela não é uma nota de pronúncia.');
+        const matches = comparableSpeechText(transcript) === comparableSpeechText(entry.word);
+        setSpeechMatchesTarget(matches);
+        setMessage(matches ? 'A transcrição corresponde à palavra-alvo.' : 'A transcrição ficou diferente da palavra-alvo. Tente novamente ou continue sem o microfone.');
       }
     };
     recognition.onerror = () => {
@@ -200,6 +207,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
       setRecognizing(false);
     };
     setSpeechText('');
+    setSpeechMatchesTarget(null);
     setRecognizing(true);
     setMessage(`Diga a palavra “${entry.word}”. O aplicativo não salva a gravação.`);
     try { recognition.start(); } catch {
@@ -270,8 +278,8 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
                   {modality === 'SPEAKING' ? <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button type="button" disabled={recognizing} onClick={() => captureSpeech(entry)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-sky-300 px-3 text-sm font-bold text-sky-900 hover:bg-sky-50 disabled:opacity-50 dark:border-sky-900 dark:text-sky-200"><Mic className="h-4 w-4" aria-hidden="true" />Praticar fala</button>
                     {recognizing ? <button type="button" onClick={stopSpeechCapture} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-bold dark:border-slate-700"><Square className="h-4 w-4" aria-hidden="true" />Parar microfone</button> : null}
-                    {speechText ? <p className="w-full text-sm text-slate-700 dark:text-slate-300" aria-live="polite">O navegador reconheceu: <strong>{speechText}</strong>. Compare com a palavra e avalie sua lembrança.</p> : null}
-                    <p className="w-full text-xs text-slate-500 dark:text-slate-400">A fala pode ser processada pelo navegador. Nenhuma gravação é armazenada pelo Tec Idiomas; a transcrição não avalia fonética.</p>
+                    {speechText ? <p className="w-full text-sm text-slate-700 dark:text-slate-300" aria-live="polite">O navegador reconheceu: <strong>{speechText}</strong>. {speechMatchesTarget ? 'O texto corresponde à palavra-alvo.' : 'O texto não corresponde à palavra-alvo.'}</p> : null}
+                    <p className="w-full text-xs text-slate-500 dark:text-slate-400">A comparação verifica somente a transcrição do navegador, não a qualidade fonética. A fala pode ser processada pelo navegador; o Tec Idiomas não armazena áudio nem transcrição.</p>
                   </div> : null}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {!isRevealed ? <>
