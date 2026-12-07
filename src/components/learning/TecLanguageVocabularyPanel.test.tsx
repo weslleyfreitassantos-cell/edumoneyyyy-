@@ -128,6 +128,21 @@ describe('TecLanguageVocabularyPanel', () => {
     expect(within(entry).getByText('harvest')).toBeTruthy();
   });
 
+  it('resets revealed translations when switching into listening practice', async () => {
+    vocabularyApi.getVocabulary.mockResolvedValue([makeEntry()]);
+    render(<TecLanguageVocabularyPanel institutionId="institution-a" locale="en-US" />);
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    const word = await screen.findByText('harvest');
+    const entry = word.closest('li')!;
+    fireEvent.click(within(entry).getByRole('button', { name: 'Ver tradução sem revisar' }));
+    expect(within(entry).getByText('colheita')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Modo de revisão'), { target: { value: 'LISTENING' } });
+
+    expect(within(entry).queryByText('harvest')).toBeNull();
+    expect(within(entry).queryByText('colheita')).toBeNull();
+  });
+
   it('loads vocabulary in pages without replacing earlier words', async () => {
     const firstPage = Array.from({ length: 50 }, (_, index) => makeEntry({ id: `word-${index}`, word: `word-${index}` }));
     vocabularyApi.getVocabulary.mockResolvedValueOnce(firstPage).mockResolvedValueOnce([makeEntry({ id: 'word-50', word: 'word-50' })]);
@@ -200,5 +215,37 @@ describe('TecLanguageVocabularyPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Praticar fala' }));
     recognition?.onresult?.({ results: [[{ transcript: 'heart' }]] });
     expect(await screen.findByText(/O texto não corresponde à palavra-alvo/)).toBeTruthy();
+  });
+
+  it('stops microphone capture and allows another attempt after collapsing the panel', async () => {
+    const recognitions: Array<{ start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
+    class MockRecognition {
+      lang = '';
+      onresult: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() { recognitions.push(this); }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: MockRecognition });
+    vocabularyApi.getVocabulary.mockResolvedValue([makeEntry()]);
+    render(<TecLanguageVocabularyPanel institutionId="institution-a" locale="en-US" />);
+    const panelToggle = screen.getByRole('button', { name: /Meu vocabulário/ });
+    fireEvent.click(panelToggle);
+    await screen.findByText('harvest');
+    fireEvent.change(screen.getByLabelText('Modo de revisão'), { target: { value: 'SPEAKING' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar fala' }));
+    expect(recognitions).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Parar microfone' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    expect(recognitions[0].stop).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    await screen.findByText('harvest');
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar fala' }));
+
+    expect(recognitions).toHaveLength(2);
+    expect(recognitions[1].start).toHaveBeenCalledOnce();
   });
 });

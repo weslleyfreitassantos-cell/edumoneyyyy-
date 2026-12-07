@@ -100,6 +100,9 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
     recognition.onend = null;
     try { recognition.stop(); } catch { /* Browser may have already stopped capture. */ }
     recognitionRef.current = null;
+    setRecognizing(false);
+    setSpeechText('');
+    setSpeechMatchesTarget(null);
   }, [expanded, institutionId, locale]);
 
   const visibleEntries = entries.filter((entry) => {
@@ -278,7 +281,15 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
             </label>
           </div>
           <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Modo de revisão
-            <select aria-label="Modo de revisão" value={modality} onChange={(event) => { setModality(event.target.value as typeof modality); setRevealedListeningWords([]); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-950">
+            <select aria-label="Modo de revisão" value={modality} onChange={(event) => {
+              if (recognitionRef.current) stopSpeechCapture();
+              setModality(event.target.value as typeof modality);
+              setRevealed([]);
+              setRevealedListeningWords([]);
+              setReviewedNowId('');
+              setSpeechText('');
+              setSpeechMatchesTarget(null);
+            }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-950">
               <option value="READING">Leitura</option><option value="LISTENING">Escuta</option><option value="WRITTEN">Escrita</option><option value="SPEAKING">Fala</option>
             </select>
           </label>
