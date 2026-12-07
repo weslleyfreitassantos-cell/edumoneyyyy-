@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { configureLanguageAudioProvider, getLanguageAudioAutoPlay, getLanguageAudioVoice, getLanguageAudioVoices, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioVoice, stopLanguageAudio } from './tecLanguageAudio';
+import { configureLanguageAudioProvider, createPersistentMediaLanguageAudioProvider, getLanguageAudioAutoPlay, getLanguageAudioVoice, getLanguageAudioVoices, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioVoice, stopLanguageAudio } from './tecLanguageAudio';
 
 class MockUtterance {
   lang = '';
@@ -22,6 +22,71 @@ afterEach(() => {
 });
 
 describe('Tec Idiomas audio provider', () => {
+  it('preloads licensed public audio into persistent cache and plays the cached asset', async () => {
+    const url = '/language-audio/en-us/hello.mp3';
+    const response = new Response(new Blob(['audio']), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+    let cachedResponse: Response | undefined;
+    const cache = {
+      match: vi.fn(async () => cachedResponse),
+      put: vi.fn(async (_url: string, value: Response) => { cachedResponse = value; }),
+    };
+    const audio = { play: vi.fn(async () => undefined), pause: vi.fn(), currentTime: 0, onended: null as HTMLAudioElement['onended'], onerror: null as HTMLAudioElement['onerror'] };
+    const fallback = { play: vi.fn(() => true), stop: vi.fn() };
+    const provider = createPersistentMediaLanguageAudioProvider(
+      () => url,
+      {
+        openCache: async () => cache,
+        fetchAudio: vi.fn(async () => response),
+        createAudio: vi.fn(() => audio),
+        createObjectUrl: vi.fn(() => 'blob:tec-language-audio'),
+        revokeObjectUrl: vi.fn(),
+      },
+      fallback,
+    );
+    const request = { text: 'Hello', locale: 'en-US' };
+
+    await expect(provider.preload?.(request)).resolves.toBe(true);
+    expect(cache.put).toHaveBeenCalledWith(url, expect.any(Response));
+    expect(provider.play(request)).toBe(true);
+    await vi.waitFor(() => expect(audio.play).toHaveBeenCalledOnce());
+    expect(cache.match).toHaveBeenCalledWith(url);
+    expect(fallback.stop).toHaveBeenCalledOnce();
+    expect(fallback.play).not.toHaveBeenCalled();
+  });
+
+  it('falls back to browser speech when a reviewed asset cannot be fetched', async () => {
+    const fallback = { play: vi.fn(() => true), stop: vi.fn() };
+    const provider = createPersistentMediaLanguageAudioProvider(
+      () => '/language-audio/en-us/hello.mp3',
+      { openCache: async () => undefined, fetchAudio: async () => { throw new Error('offline'); } },
+      fallback,
+    );
+    const request = { text: 'Hello', locale: 'en-US' };
+
+    expect(provider.play(request)).toBe(true);
+    await vi.waitFor(() => expect(fallback.play).toHaveBeenCalledWith(request));
+  });
+
+  it('uses browser speech when no reviewed media asset exists', () => {
+    const fallback = { play: vi.fn(() => true), stop: vi.fn() };
+    const provider = createPersistentMediaLanguageAudioProvider(() => null, {}, fallback);
+    const request = { text: 'Hola', locale: 'es-ES' };
+
+    expect(provider.play(request)).toBe(true);
+    expect(fallback.play).toHaveBeenCalledWith(request);
+  });
+
+  it('passes the saved regional voice to the media resolver', () => {
+    setLanguageAudioVoice('es-ES', 'voice-latam');
+    const resolveAsset = vi.fn(() => null);
+    const fallback = { play: vi.fn(() => true), stop: vi.fn() };
+    const provider = createPersistentMediaLanguageAudioProvider(resolveAsset, {}, fallback);
+
+    provider.play({ text: 'Hola', locale: 'es-ES' });
+
+    expect(resolveAsset).toHaveBeenCalledWith({ text: 'Hola', locale: 'es-ES', voiceId: 'voice-latam' });
+  });
+
   it('dispatches audio through a replaceable provider and derives stable media keys', async () => {
     const provider = { play: vi.fn(() => true), stop: vi.fn(), preload: vi.fn(async () => true) };
     const restore = configureLanguageAudioProvider(provider);

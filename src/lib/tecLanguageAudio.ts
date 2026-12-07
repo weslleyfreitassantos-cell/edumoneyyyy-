@@ -13,6 +13,27 @@ export interface LanguageAudioProvider {
   preload?: (request: LanguageAudioRequest) => Promise<boolean>;
 }
 
+interface PersistentAudioCache {
+  match: (url: string) => Promise<Response | undefined>;
+  put: (url: string, response: Response) => Promise<void>;
+}
+
+interface PersistentAudioElement {
+  currentTime: number;
+  onended: HTMLAudioElement['onended'];
+  onerror: HTMLAudioElement['onerror'];
+  pause: () => void;
+  play: () => Promise<void> | void;
+}
+
+export interface PersistentMediaAudioDependencies {
+  openCache?: () => Promise<PersistentAudioCache | undefined>;
+  fetchAudio?: (url: string) => Promise<Response>;
+  createAudio?: (source: string) => PersistentAudioElement;
+  createObjectUrl?: (blob: Blob) => string;
+  revokeObjectUrl?: (url: string) => void;
+}
+
 const AUTO_PLAY_KEY = 'tec-escola:tec-idiomas:audio-auto-play:v1';
 const VOICE_KEY_PREFIX = 'tec-escola:tec-idiomas:audio-voice:v1:';
 
@@ -103,6 +124,110 @@ const browserSpeechProvider: LanguageAudioProvider = {
     if (supportsSpeechSynthesis()) window.speechSynthesis.cancel();
   },
 };
+
+const LANGUAGE_AUDIO_CACHE = 'tec-escola:tec-idiomas:audio-media:v1';
+
+/**
+ * Uses only URLs supplied by a reviewed asset manifest. Cache Storage contains public audio
+ * responses; user text is never sent to an audio-generation service by this provider.
+ */
+export function createPersistentMediaLanguageAudioProvider(
+  resolveAssetUrl: (request: LanguageAudioRequest) => string | null,
+  dependencies: PersistentMediaAudioDependencies = {},
+  fallback: LanguageAudioProvider = browserSpeechProvider,
+): LanguageAudioProvider {
+  const openCache = dependencies.openCache ?? (async () => {
+    if (typeof caches === 'undefined') return undefined;
+    try { return await caches.open(LANGUAGE_AUDIO_CACHE); } catch { return undefined; }
+  });
+  const fetchAudio = dependencies.fetchAudio ?? ((url: string) => fetch(url, { credentials: 'omit' }));
+  const createAudio = dependencies.createAudio ?? ((source: string) => new Audio(source));
+  const createObjectUrl = dependencies.createObjectUrl ?? ((blob: Blob) => URL.createObjectURL(blob));
+  const revokeObjectUrl = dependencies.revokeObjectUrl ?? ((url: string) => URL.revokeObjectURL(url));
+  let playbackId = 0;
+  let currentAudio: PersistentAudioElement | null = null;
+  let currentObjectUrl = '';
+
+  function clearMedia() {
+    if (currentAudio) {
+      currentAudio.onended = null;
+      currentAudio.onerror = null;
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      currentAudio = null;
+    }
+    if (currentObjectUrl) {
+      revokeObjectUrl(currentObjectUrl);
+      currentObjectUrl = '';
+    }
+  }
+
+  async function loadResponse(url: string): Promise<Response> {
+    const cache = await openCache();
+    const cached = await cache?.match(url);
+    if (cached) return cached;
+
+    const response = await fetchAudio(url);
+    if (!response.ok) throw new Error('Language audio asset request failed');
+    if (cache) {
+      try { await cache.put(url, response.clone()); } catch { /* Playback can proceed without persistent cache. */ }
+    }
+    return response;
+  }
+
+  function play({ text, ...request }: LanguageAudioRequest): boolean {
+    if (!text.trim()) return false;
+    const mediaRequest = { text, ...request, voiceId: request.voiceId || getLanguageAudioVoice(request.locale) };
+    const url = resolveAssetUrl(mediaRequest);
+    if (!url) return fallback.play({ text, ...request });
+
+    playbackId += 1;
+    const currentPlaybackId = playbackId;
+    clearMedia();
+    fallback.stop();
+    const fullRequest = { text, ...request };
+    const useFallback = () => {
+      if (currentPlaybackId !== playbackId) return;
+      clearMedia();
+      if (!fallback.play(fullRequest)) fullRequest.onError?.();
+    };
+
+    void loadResponse(url).then(async (response) => {
+      const blob = await response.blob();
+      if (currentPlaybackId !== playbackId) return;
+      currentObjectUrl = createObjectUrl(blob);
+      const audio = createAudio(currentObjectUrl);
+      currentAudio = audio;
+      audio.onended = () => {
+        if (currentPlaybackId !== playbackId) return;
+        clearMedia();
+        fullRequest.onEnd?.();
+      };
+      audio.onerror = useFallback;
+      try { await audio.play(); } catch { useFallback(); }
+    }).catch(useFallback);
+    return true;
+  }
+
+  return {
+    play,
+    stop() {
+      playbackId += 1;
+      clearMedia();
+      fallback.stop();
+    },
+    async preload(request) {
+      const url = resolveAssetUrl({ ...request, voiceId: request.voiceId || getLanguageAudioVoice(request.locale) });
+      if (!url) return false;
+      try {
+        const response = await loadResponse(url);
+        return response.ok;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
 
 let activeProvider: LanguageAudioProvider = browserSpeechProvider;
 
