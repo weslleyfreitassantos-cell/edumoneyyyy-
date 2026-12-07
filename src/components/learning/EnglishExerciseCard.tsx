@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Mic, Volume2, X } from 'lucide-react';
+import { Mic, Square, Volume2, X } from 'lucide-react';
 
 import { tecLanguageLocale, tecLanguageName } from '../../lib/tecLanguage';
 import { koreanRomanizedText } from '../../lib/koreanRomanization';
 import { seededExerciseOrder } from '../../lib/tecEnglishExerciseOrder';
+import { playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import type { EnglishExercise } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
 
@@ -43,6 +44,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   const [rate, setRate] = useState(1);
   const [localError, setLocalError] = useState('');
   const [speechMessage, setSpeechMessage] = useState('');
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const languageLocale = tecLanguageLocale(courseCode, exercise.skill_code);
@@ -82,9 +84,10 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     setPairs({});
     setLocalError('');
     setSpeechMessage('');
+    setAudioPlaying(false);
     setRecognizing(false);
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      stopLanguageAudio();
       const recognition = recognitionRef.current;
       if (!recognition) return;
       recognition.onresult = null;
@@ -100,21 +103,33 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   }, [attemptSeed, exercise.id, resetToken]);
 
   function playAudio() {
-    if (!exercise.audio_text || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    if (!exercise.audio_text) {
       setSpeechMessage('A reprodução de áudio não está disponível neste navegador. Você ainda pode responder por escrito.');
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(exercise.audio_text);
-    utterance.lang = languageLocale;
-    utterance.rate = rate;
-    utterance.onerror = () => setSpeechMessage('Não foi possível reproduzir o áudio. Você ainda pode ler a frase e responder por escrito.');
-    try {
-      window.speechSynthesis.speak(utterance);
+    const started = playLanguageAudio({
+      text: exercise.audio_text,
+      locale: languageLocale,
+      rate,
+      onError: () => {
+        setAudioPlaying(false);
+        setSpeechMessage('Não foi possível reproduzir o áudio. Você ainda pode ler a frase e responder por escrito.');
+      },
+      onEnd: () => setAudioPlaying(false),
+    });
+    if (started) {
+      setAudioPlaying(true);
       setSpeechMessage(`Reproduzindo em ${languageName}. Você pode ouvir novamente.`);
-    } catch {
+    } else {
+      setAudioPlaying(false);
       setSpeechMessage('Não foi possível reproduzir o áudio. Você ainda pode responder por escrito.');
     }
+  }
+
+  function stopAudio() {
+    stopLanguageAudio();
+    setAudioPlaying(false);
+    setSpeechMessage('Reprodução interrompida.');
   }
 
   function useMicrophone() {
@@ -202,6 +217,9 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
           <button type="button" onClick={playAudio} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-700 px-4 py-2 font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
             <Volume2 className="h-5 w-5" aria-hidden="true" /> Ouvir novamente
           </button>
+          {audioPlaying ? <button type="button" onClick={stopAudio} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-sky-300 bg-white px-4 py-2 font-bold text-sky-800 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:border-sky-800 dark:bg-slate-900 dark:text-sky-200">
+            <Square className="h-4 w-4" aria-hidden="true" /> Parar áudio
+          </button> : null}
           <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
             Velocidade
             <select aria-label="Velocidade do áudio" value={rate} onChange={(event) => setRate(Number(event.target.value))} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900">

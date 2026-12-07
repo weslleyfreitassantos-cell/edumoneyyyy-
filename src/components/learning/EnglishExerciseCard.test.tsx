@@ -5,7 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import EnglishExerciseCard from './EnglishExerciseCard';
 import type { EnglishExercise } from '../../services/tecEnglishService';
 
-afterEach(cleanup);
+const originalSpeechSynthesis = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  if (originalSpeechSynthesis) Object.defineProperty(window, 'speechSynthesis', originalSpeechSynthesis);
+  else Reflect.deleteProperty(window, 'speechSynthesis');
+});
 
 describe('EnglishExerciseCard', () => {
   it('does not reveal the expected response in the pre-answer conversation context', () => {
@@ -99,6 +106,33 @@ describe('EnglishExerciseCard', () => {
     render(<EnglishExerciseCard exercise={exercise} courseCode="TEC_SPANISH_FOUNDATIONS_V1" resetToken={0} onSubmit={vi.fn()} />);
 
     expect(screen.getByLabelText('Sua frase em espanhol')).toBeTruthy();
+  });
+
+  it('plays exercise audio in the course locale and lets the learner stop it', () => {
+    class MockUtterance {
+      lang = '';
+      rate = 1;
+      voice = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+
+      constructor(readonly text: string) {}
+    }
+    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [] };
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis });
+    const exercise: EnglishExercise = {
+      id: 'audio-spanish', position: 1, type: 'LISTENING', instruction: 'Ouça e responda.', prompt: 'O que você ouviu?',
+      options: [], word_bank: [], left_items: [], right_items: [], audio_text: 'Buenos días.',
+    };
+    render(<EnglishExerciseCard exercise={exercise} courseCode="TEC_SPANISH_FOUNDATIONS_V1" resetToken={0} onSubmit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir novamente' }));
+    expect(synthesis.speak).toHaveBeenCalledOnce();
+    expect(synthesis.speak.mock.calls[0][0].lang).toBe('es-ES');
+    fireEvent.click(screen.getByRole('button', { name: 'Parar áudio' }));
+    expect(synthesis.cancel).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Parar áudio' })).toBeNull();
   });
 
   it.each(['MULTIPLE_CHOICE', 'FILL_BLANK', 'WORD_ORDER', 'MATCHING', 'TRANSLATION', 'LISTENING', 'SPEAKING'] as const)(
