@@ -96,8 +96,7 @@ begin
     ) lesson_word on true
    where vocabulary.institution_id = p_institution_id
      and vocabulary.student_id = v_student_id
-     and vocabulary.locale = v_locale
-   order by lower(lesson_word.word);
+     and vocabulary.locale = v_locale;
 
   return v_result;
 end;

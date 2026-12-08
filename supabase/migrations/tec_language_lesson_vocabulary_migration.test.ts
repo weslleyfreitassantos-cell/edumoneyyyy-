@@ -21,6 +21,11 @@ describe('Tec Idiomas lesson vocabulary migration', () => {
     expect(migration).toContain('on conflict (institution_id, student_id, locale, normalized_word) do nothing');
   });
 
+  it('orders the aggregated payload internally without ordering the single aggregate query by an ungrouped column', () => {
+    expect(migration).toContain(") order by lower(vocabulary.word)), '[]'::jsonb)");
+    expect(migration).not.toContain('order by lower(lesson_word.word)');
+  });
+
   it('exposes only a scoped authenticated RPC, without direct table grants', () => {
     expect(migration).toContain('security definer');
     expect(migration).toContain('revoke all on function public.prepare_tec_language_lesson_vocabulary_v1(uuid, uuid) from public, anon');
