@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { configureLanguageAudioProvider, setLanguageAudioAutoPlay } from '../../lib/tecLanguageAudio';
 
 const api = vi.hoisted(() => ({
   getCachedMap: vi.fn(),
@@ -21,6 +22,7 @@ const api = vi.hoisted(() => ({
 }));
 
 const identity = vi.hoisted(() => ({ profileId: 'student-1', institutionId: 'institution-1' }));
+let restoreAudioProvider: (() => void) | null = null;
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ profile: { id: identity.profileId } }) }));
 vi.mock('../../contexts/InstitutionContext', () => ({ useInstitution: () => ({ currentInstitutionId: identity.institutionId }) }));
@@ -107,6 +109,8 @@ function placementRecord(overrides: Partial<{ version: number; kind: 'START_FROM
 
 afterEach(() => {
   cleanup();
+  restoreAudioProvider?.();
+  restoreAudioProvider = null;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -443,6 +447,8 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
   });
 
   it('apresenta palavras revisadas antes dos exercícios e permite ouvir devagar', async () => {
+    const play = vi.fn(() => true);
+    restoreAudioProvider = configureLanguageAudioProvider({ play, stop: vi.fn() });
     api.prepareLessonVocabulary.mockResolvedValue([{
       id: 'word-1', locale: 'en-US', word: 'Good morning', translation: 'Bom dia', definition: null,
       part_of_speech: null, phonetic: null, examples: [],
@@ -456,9 +462,35 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(screen.getByText('Good morning')).toBeTruthy();
     expect(screen.getByText('Bom dia')).toBeTruthy();
     expect(api.prepareLessonVocabulary).toHaveBeenCalledWith('institution-1', 'session-1');
+    expect(play).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning devagar' }));
+    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 0.75 });
     fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
     expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
+  });
+
+  it('plays introduced words sequentially only when automatic audio is enabled', async () => {
+    const play = vi.fn((request: { text: string; onEnd?: () => void }) => {
+      queueMicrotask(() => request.onEnd?.());
+      return true;
+    });
+    const stop = vi.fn();
+    restoreAudioProvider = configureLanguageAudioProvider({ play, stop });
+    setLanguageAudioAutoPlay(true);
+    api.prepareLessonVocabulary.mockResolvedValue([
+      { id: 'word-1', locale: 'en-US', word: 'Good morning', translation: 'Bom dia', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+      { id: 'word-2', locale: 'en-US', word: 'Good night', translation: 'Boa noite', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+    ]);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Inglês' });
+    fireEvent.click(screen.getByRole('button', { name: /Começar do zero/ }));
+    await screen.findByRole('heading', { name: 'Conheça antes de praticar' });
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    expect(play.mock.calls.map(([request]) => request.text)).toEqual(['Good morning', 'Good night']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
+    expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
+    expect(stop).toHaveBeenCalled();
   });
 
   it('permite iniciar a atividade se a consulta de apresentação de palavras não responder', async () => {

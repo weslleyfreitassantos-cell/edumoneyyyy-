@@ -22,7 +22,7 @@ import LanguageCourseSwitcher from './LanguageCourseSwitcher';
 import TecLanguageVocabularyPanel from './TecLanguageVocabularyPanel';
 import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
 import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
-import { playLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioAutoPlay, playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import type { TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
@@ -197,6 +197,24 @@ export default function EnglishLearningPage() {
     });
     return () => { active = false; };
   }, [currentInstitutionId, lessonVocabularyRetry, screen, session?.session_id]);
+
+  useEffect(() => {
+    if (screen !== 'intro' || lessonVocabularyStatus !== 'ready' || lessonVocabulary.length === 0 || !getLanguageAudioAutoPlay()) return;
+    let active = true;
+    let nextIndex = 0;
+    const playNextWord = () => {
+      if (!active) return;
+      const word = lessonVocabulary[nextIndex++];
+      if (!word) return;
+      const advance = () => playNextWord();
+      if (!playLanguageAudio({ text: word.word, locale: word.locale, onEnd: advance, onError: advance })) advance();
+    };
+    playNextWord();
+    return () => {
+      active = false;
+      stopLanguageAudio();
+    };
+  }, [lessonVocabulary, lessonVocabularyStatus, screen, session?.session_id]);
 
   useEffect(() => {
     if (!currentPlacementKey) {
