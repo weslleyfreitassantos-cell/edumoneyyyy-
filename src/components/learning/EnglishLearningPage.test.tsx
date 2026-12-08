@@ -451,7 +451,7 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     restoreAudioProvider = configureLanguageAudioProvider({ play, stop: vi.fn() });
     api.prepareLessonVocabulary.mockResolvedValue([{
       id: 'word-1', locale: 'en-US', word: 'Good morning', translation: 'Bom dia', definition: null,
-      part_of_speech: null, phonetic: null, examples: [],
+      part_of_speech: 'expressão', phonetic: null, examples: [{ sentence: 'Good morning, Ana.', translation: 'Bom dia, Ana.' }],
     }]);
     renderPage();
     await screen.findByRole('heading', { name: 'Inglês' });
@@ -460,11 +460,18 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
 
     expect(await screen.findByRole('heading', { name: 'Conheça antes de praticar' })).toBeTruthy();
     expect(screen.getByText('Good morning')).toBeTruthy();
-    expect(screen.getByText('Bom dia')).toBeTruthy();
+    expect(screen.queryByText('Bom dia')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Começar os desafios' }).hasAttribute('disabled')).toBe(true);
     expect(api.prepareLessonVocabulary).toHaveBeenCalledWith('institution-1', 'session-1');
     expect(play).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning devagar' }));
     expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 0.75 });
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    expect(screen.getByText('Bom dia')).toBeTruthy();
+    expect(screen.getByText('Good morning, Ana.')).toBeTruthy();
+    expect(screen.getByText('expressão')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir apresentação' }));
+    expect(screen.getByRole('button', { name: 'Começar os desafios' }).hasAttribute('disabled')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
     expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
   });
@@ -488,6 +495,10 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
     expect(play.mock.calls.map(([request]) => request.text)).toEqual(['Good morning', 'Good night']);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima palavra' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir apresentação' }));
     fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
     expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
     expect(stop).toHaveBeenCalled();
