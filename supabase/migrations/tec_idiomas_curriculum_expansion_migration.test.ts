@@ -193,12 +193,12 @@ describe('Tec Idiomas curriculum expansion', () => {
       'TEC_KOREAN_FOUNDATIONS_V1', 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',
       'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER',
     ];
-    expect(lessonRows).toHaveLength(84);
-    expect(seededRows).toHaveLength(84);
+    expect(lessonRows).toHaveLength(108);
+    expect(seededRows).toHaveLength(108);
     const phraseSeeds = Array.from(depthBatch.matchAll(/::jsonb,'(\[\[.*?\]\])'::jsonb,'/g), (match) => JSON.parse(match[1]));
-    expect(phraseSeeds).toHaveLength(84);
+    expect(phraseSeeds).toHaveLength(108);
     expect(phraseSeeds.every((phrases) => phrases.length === 10)).toBe(true);
-    expect(phraseSeeds.reduce((total, phrases) => total + phrases.length, 0)).toBe(840);
+    expect(phraseSeeds.reduce((total, phrases) => total + phrases.length, 0)).toBe(1080);
     for (const row of seededRows) {
       const parts = row.split('::jsonb,');
       const vocabularyText = parts[0].match(/'(\[\s*\[.*\]\s*\])'$/)?.[1];
@@ -208,11 +208,9 @@ describe('Tec Idiomas curriculum expansion', () => {
       expect(new Set(vocabulary.map(([term]: [string, string]) => term)).size).toBe(5);
     }
     for (const course of courseIds) {
-      expect(lessonRows.filter((row) => row.startsWith(`('${course}',`))).toHaveLength(
-        ['TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 'TEC_SPANISH_FOUNDATIONS_V1'].includes(course) ? 18 : 12,
-      );
+      expect(lessonRows.filter((row) => row.startsWith(`('${course}',`))).toHaveLength(18);
     }
-    for (const stage of ['Garden words in context','Listen for the garden plan','Build clear garden instructions','Grammar for plans and suggestions','Talk through a garden problem','Review the planting cycle','Library words','Listen at the library','Make a library request','Grammar: this, that, and where','Talk with the librarian','Review: find and borrow a book']) {
+    for (const stage of ['Garden words in context','Listen for the garden plan','Build clear garden instructions','Grammar for plans and suggestions','Talk through a garden problem','Review the planting cycle','Library words','Listen at the library','Make a library request','Grammar: this, that, and where','Talk with the librarian','Review: find and borrow a book','날씨와 옷차림','Food words for a simple meal','Palabras para preparar la merienda','간식 재료를 말해요']) {
       expect(depthBatch).toContain(`'${stage}'`);
     }
     expect(depthBatch).toContain("case lesson.position when 3 then 1 when 4 then 2 when 5 then 3");
@@ -222,9 +220,9 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(depthBatch).toContain("'type','SPEAKING'");
     expect(depthBatch).toContain('then 420');
     expect(depthBatch).toContain('then 364');
-    expect(depthBatch).toContain('then 322');
-    expect(depthBatch).toContain('then 266');
-    expect(depthBatch).toContain('then 262');
+    expect(depthBatch).toContain('then 364');
+    expect(depthBatch).toContain('then 296');
+    expect(depthBatch).toContain('then 292');
     expect(depthBatch).toContain("'STAGING', 'PEDAGOGICAL_REVIEW_PENDING'");
     expect(depthBatch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS_V2['),]/);
     expect(depthBatch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS['),]/);
