@@ -464,6 +464,8 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(screen.getByRole('button', { name: 'Começar os desafios' }).hasAttribute('disabled')).toBe(true);
     expect(api.prepareLessonVocabulary).toHaveBeenCalledWith('institution-1', 'session-1');
     expect(play).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning' }));
+    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning devagar' }));
     expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 0.75 });
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Mic, Plus, Square, Trash2, Volume2 } from 'lucide-react';
 
-import { playLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioRate, playLanguageAudio } from '../../lib/tecLanguageAudio';
 import { getLanguageSpeechRecognition, normalizeLanguageSpeechComparison, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
 import type { TecLanguageLocale } from '../../lib/tecLanguage';
 import { tecEnglishService, type TecLanguageVocabularyEntry, type TecLanguageVocabularyStatus } from '../../services/tecEnglishService';
@@ -196,7 +196,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
   }
 
   function playWord(entry: TecLanguageVocabularyEntry) {
-    const started = playLanguageAudio({ text: entry.word, locale });
+    const started = playLanguageAudio({ text: entry.word, locale, rate: getLanguageAudioRate(locale) });
     setMessage(started ? `Reproduzindo ${entry.word}.` : 'Áudio não disponível neste navegador.');
   }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Volume2 } from 'lucide-react';
 
-import { playLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioRate, playLanguageAudio } from '../../lib/tecLanguageAudio';
 import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
 
 interface TecLanguageWordIntroductionProps {
@@ -44,8 +44,8 @@ export default function TecLanguageWordIntroduction({ words, onComplete }: TecLa
             </> : <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pense no significado e depois confira.</p>}
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => playLanguageAudio({ text: word.word, locale: word.locale })} aria-label={`Ouvir ${word.word}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sky-300 px-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:text-sky-100"><Volume2 className="h-4 w-4" aria-hidden="true" />Ouvir</button>
-            <button type="button" onClick={() => playLanguageAudio({ text: word.word, locale: word.locale, rate: 0.75 })} aria-label={`Ouvir ${word.word} devagar`} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-slate-100">Devagar</button>
+            <button type="button" onClick={() => playLanguageAudio({ text: word.word, locale: word.locale, rate: getLanguageAudioRate(word.locale) })} aria-label={`Ouvir ${word.word}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sky-300 px-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:text-sky-100"><Volume2 className="h-4 w-4" aria-hidden="true" />Ouvir</button>
+            <button type="button" onClick={() => playLanguageAudio({ text: word.word, locale: word.locale, rate: Math.max(0.5, getLanguageAudioRate(word.locale) * 0.75) })} aria-label={`Ouvir ${word.word} devagar`} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-slate-100">Devagar</button>
           </div>
         </div>
         {meaningRevealed && word.definition ? <p className="mt-3 text-sm leading-6 text-slate-700 dark:text-slate-300">{word.definition}</p> : null}

@@ -37,6 +37,29 @@ export interface PersistentMediaAudioDependencies {
 
 const AUTO_PLAY_KEY = 'tec-escola:tec-idiomas:audio-auto-play:v1';
 const VOICE_KEY_PREFIX = 'tec-escola:tec-idiomas:audio-voice:v1:';
+const RATE_KEY_PREFIX = 'tec-escola:tec-idiomas:audio-rate:v1:';
+
+function normalizeAudioRate(rate: number): number {
+  return Number.isFinite(rate) ? Math.min(2, Math.max(0.5, rate)) : 1;
+}
+
+export function getLanguageAudioRate(locale: string): number {
+  try {
+    if (typeof window === 'undefined') return 1;
+    const stored = window.localStorage.getItem(`${RATE_KEY_PREFIX}${locale.toLowerCase()}`);
+    return stored === null ? 1 : normalizeAudioRate(Number(stored));
+  } catch {
+    return 1;
+  }
+}
+
+export function setLanguageAudioRate(locale: string, rate: number): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(`${RATE_KEY_PREFIX}${locale.toLowerCase()}`, String(normalizeAudioRate(rate)));
+  } catch {
+    // Playback remains available when local storage is unavailable.
+  }
+}
 
 export interface LanguageAudioVoice {
   id: string;
@@ -198,7 +221,7 @@ export function createPersistentMediaLanguageAudioProvider(
       if (currentPlaybackId !== playbackId) return;
       currentObjectUrl = createObjectUrl(blob);
       const audio = createAudio(currentObjectUrl);
-      audio.playbackRate = Math.min(2, Math.max(0.5, request.rate ?? 1));
+      audio.playbackRate = normalizeAudioRate(request.rate ?? 1);
       currentAudio = audio;
       audio.onended = () => {
         if (currentPlaybackId !== playbackId) return;

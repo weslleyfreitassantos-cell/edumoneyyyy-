@@ -4,7 +4,7 @@ import { Mic, Square, Volume2, X } from 'lucide-react';
 import { tecLanguageLocale, tecLanguageName } from '../../lib/tecLanguage';
 import { koreanRomanizedText } from '../../lib/koreanRomanization';
 import { seededExerciseOrder } from '../../lib/tecEnglishExerciseOrder';
-import { getLanguageAudioAutoPlay, getLanguageAudioVoice, getLanguageAudioVoices, playLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioVoice, stopLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioAutoPlay, getLanguageAudioRate, getLanguageAudioVoice, getLanguageAudioVoices, playLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioRate, setLanguageAudioVoice, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import { getLanguageSpeechRecognition, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
 import type { EnglishExercise } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
@@ -26,7 +26,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   const [typedAnswer, setTypedAnswer] = useState('');
   const [selectedWords, setSelectedWords] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Record<string, string>>({});
-  const [rate, setRate] = useState(1);
+  const [rate, setRate] = useState(() => getLanguageAudioRate(languageLocale));
   const [autoPlay, setAutoPlay] = useState(getLanguageAudioAutoPlay);
   const [availableVoices, setAvailableVoices] = useState(() => getLanguageAudioVoices(languageLocale));
   const [voiceId, setVoiceId] = useState(() => getLanguageAudioVoice(languageLocale));
@@ -52,6 +52,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     const updateVoices = () => {
       setAvailableVoices(getLanguageAudioVoices(languageLocale));
       setVoiceId(getLanguageAudioVoice(languageLocale));
+      setRate(getLanguageAudioRate(languageLocale));
     };
     updateVoices();
     if (!('speechSynthesis' in window) || typeof window.speechSynthesis.addEventListener !== 'function') return;
@@ -273,7 +274,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
           </button> : null}
           <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
             Velocidade
-            <select aria-label="Velocidade do áudio" value={rate} onChange={(event) => setRate(Number(event.target.value))} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900">
+            <select aria-label="Velocidade do áudio" value={rate} onChange={(event) => { const nextRate = Number(event.target.value); setRate(nextRate); setLanguageAudioRate(languageLocale, nextRate); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900">
               <option value={0.75}>Devagar</option>
               <option value={1}>Normal</option>
               <option value={1.25}>Mais rápido</option>

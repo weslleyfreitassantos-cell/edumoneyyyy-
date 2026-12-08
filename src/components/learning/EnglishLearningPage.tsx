@@ -23,7 +23,7 @@ import TecLanguageVocabularyPanel from './TecLanguageVocabularyPanel';
 import TecLanguageWordIntroduction from './TecLanguageWordIntroduction';
 import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
 import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
-import { getLanguageAudioAutoPlay, playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioAutoPlay, getLanguageAudioRate, playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import { isTecLanguageLocale, type TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
@@ -213,7 +213,7 @@ export default function EnglishLearningPage() {
       const word = lessonVocabulary[nextIndex++];
       if (!word) return;
       const advance = () => playNextWord();
-      if (!playLanguageAudio({ text: word.word, locale: word.locale, onEnd: advance, onError: advance })) advance();
+      if (!playLanguageAudio({ text: word.word, locale: word.locale, rate: getLanguageAudioRate(word.locale), onEnd: advance, onError: advance })) advance();
     };
     playNextWord();
     return () => {

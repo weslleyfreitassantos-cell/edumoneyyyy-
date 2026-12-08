@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { configureLanguageAudioProvider, createPersistentMediaLanguageAudioProvider, getLanguageAudioAutoPlay, getLanguageAudioVoice, getLanguageAudioVoices, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioVoice, stopLanguageAudio } from './tecLanguageAudio';
+import { configureLanguageAudioProvider, createPersistentMediaLanguageAudioProvider, getLanguageAudioAutoPlay, getLanguageAudioRate, getLanguageAudioVoice, getLanguageAudioVoices, languageAudioCacheKey, playLanguageAudio, preloadLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioRate, setLanguageAudioVoice, stopLanguageAudio } from './tecLanguageAudio';
 
 class MockUtterance {
   lang = '';
@@ -115,6 +115,18 @@ describe('Tec Idiomas audio provider', () => {
     expect(getLanguageAudioAutoPlay()).toBe(true);
     setLanguageAudioAutoPlay(false);
     expect(getLanguageAudioAutoPlay()).toBe(false);
+  });
+
+  it('persists playback speed independently for each locale and clamps invalid values', () => {
+    expect(getLanguageAudioRate('fr-FR')).toBe(1);
+    setLanguageAudioRate('fr-FR', 1.25);
+    setLanguageAudioRate('es-ES', 5);
+    setLanguageAudioRate('ja-JP', Number.NaN);
+
+    expect(getLanguageAudioRate('fr-FR')).toBe(1.25);
+    expect(getLanguageAudioRate('es-ES')).toBe(2);
+    expect(getLanguageAudioRate('ja-JP')).toBe(1);
+    expect(getLanguageAudioRate('de-DE')).toBe(1);
   });
 
   it('persists the selected regional voice and honors it over automatic voice matching', () => {
