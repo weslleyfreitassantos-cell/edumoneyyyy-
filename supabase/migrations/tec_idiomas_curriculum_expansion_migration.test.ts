@@ -21,6 +21,10 @@ const v5Batch = readFileSync(
   new URL('./20261208140000_tec_idiomas_curriculum_expansion_v5.sql', import.meta.url),
   'utf8',
 );
+const depthBatch = readFileSync(
+  new URL('./20261208150000_tec_idiomas_unit_depth_v1.sql', import.meta.url),
+  'utf8',
+);
 
 describe('Tec Idiomas curriculum expansion', () => {
   it('adds original staged lessons across the six active V3/V4 course tracks', () => {
@@ -179,5 +183,51 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(v5Batch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS_V2['),]/);
     expect(v5Batch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS['),]/);
     expect(v5Batch).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
+  });
+
+  it('deepens one existing unit per track with a six-step learning sequence', () => {
+    const lessonRows = depthBatch.match(/^\('TEC_[^']+','[^']+-unit-\d+','[^']+-u\d+-l[3-8]'/gm) ?? [];
+    const seededRows = depthBatch.split(/\r?\n/).filter((line) => line.startsWith("('TEC_"));
+    const courseIds = [
+      'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 'TEC_SPANISH_FOUNDATIONS_V1',
+      'TEC_KOREAN_FOUNDATIONS_V1', 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',
+      'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER',
+    ];
+    expect(lessonRows).toHaveLength(84);
+    expect(seededRows).toHaveLength(84);
+    const phraseSeeds = Array.from(depthBatch.matchAll(/::jsonb,'(\[\[.*?\]\])'::jsonb,'/g), (match) => JSON.parse(match[1]));
+    expect(phraseSeeds).toHaveLength(84);
+    expect(phraseSeeds.every((phrases) => phrases.length === 10)).toBe(true);
+    expect(phraseSeeds.reduce((total, phrases) => total + phrases.length, 0)).toBe(840);
+    for (const row of seededRows) {
+      const parts = row.split('::jsonb,');
+      const vocabularyText = parts[0].match(/'(\[\s*\[.*\]\s*\])'$/)?.[1];
+      expect(vocabularyText).toBeDefined();
+      const vocabulary = JSON.parse(vocabularyText!);
+      expect(vocabulary).toHaveLength(5);
+      expect(new Set(vocabulary.map(([term]: [string, string]) => term)).size).toBe(5);
+    }
+    for (const course of courseIds) {
+      expect(lessonRows.filter((row) => row.startsWith(`('${course}',`))).toHaveLength(
+        ['TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 'TEC_SPANISH_FOUNDATIONS_V1'].includes(course) ? 18 : 12,
+      );
+    }
+    for (const stage of ['Garden words in context','Listen for the garden plan','Build clear garden instructions','Grammar for plans and suggestions','Talk through a garden problem','Review the planting cycle','Library words','Listen at the library','Make a library request','Grammar: this, that, and where','Talk with the librarian','Review: find and borrow a book']) {
+      expect(depthBatch).toContain(`'${stage}'`);
+    }
+    expect(depthBatch).toContain("case lesson.position when 3 then 1 when 4 then 2 when 5 then 3");
+    expect(depthBatch).toContain("when 6 then 4 when 7 then 5 else 3 end");
+    expect(depthBatch).toContain("'type','LISTENING'");
+    expect(depthBatch).toContain("'type','WORD_ORDER'");
+    expect(depthBatch).toContain("'type','SPEAKING'");
+    expect(depthBatch).toContain('then 420');
+    expect(depthBatch).toContain('then 364');
+    expect(depthBatch).toContain('then 322');
+    expect(depthBatch).toContain('then 266');
+    expect(depthBatch).toContain('then 262');
+    expect(depthBatch).toContain("'STAGING', 'PEDAGOGICAL_REVIEW_PENDING'");
+    expect(depthBatch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS_V2['),]/);
+    expect(depthBatch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS['),]/);
+    expect(depthBatch).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 });
