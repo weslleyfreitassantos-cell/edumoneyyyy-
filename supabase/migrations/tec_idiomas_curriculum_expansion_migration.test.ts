@@ -92,6 +92,20 @@ describe('Tec Idiomas curriculum expansion', () => {
 
   it('adds a second staged lesson to each track and validates the final course totals', () => {
     expect(followup.match(/jsonb_build_object\('type'/g)).toHaveLength(36);
+    expect(followup.match(/^jsonb_build_array\($/gm)).toHaveLength(6);
+    expect(followup).not.toMatch(/^jsonb_build_array\s*$/m);
+    expect(followup.match(/^\('TEC_/gm)).toHaveLength(6);
+    const followupRows = followup.split(/(?=^\('TEC_)/m)
+      .filter((row) => row.startsWith("('TEC_"))
+      .map((row) => row.split('\ninsert into public.tec_english_lessons')[0]);
+    expect(followupRows).toHaveLength(6);
+    for (const row of followupRows) {
+      const courseCode = row.match(/^\('([^']+)'/)?.[1];
+      const expectedExercises = ['TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 'TEC_SPANISH_FOUNDATIONS_V1', 'TEC_KOREAN_FOUNDATIONS_V1'].includes(courseCode ?? '') ? 7 : 5;
+      expect(row.match(/^jsonb_build_array\($/gm)).toHaveLength(1);
+      expect(row.match(/jsonb_build_object\('type'/g)).toHaveLength(expectedExercises);
+      expect(row).toMatch(/difficulty_level',[1-5]\)\)\)\)[,;]\s*$/);
+    }
     for (const id of [
       'en-v2x-u5-l2', 'es-v1-u3-l2', 'ko-v1-u3-l2',
       'en-v4-u5-l2', 'es-v2b-u5-l2', 'ko-v2b-u5-l2',
