@@ -33,6 +33,10 @@ const finalExpansion = readFileSync(
   new URL('./20261208160000_tec_idiomas_curriculum_final_expansion_v1.sql', import.meta.url),
   'utf8',
 );
+const v8PublicationTest = readFileSync(
+  new URL('../tests/tecIdiomasV8Publication.database.sql', import.meta.url),
+  'utf8',
+);
 
 function hasBalancedSqlParentheses(sql: string) {
   let depth = 0;
@@ -336,6 +340,24 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(finalExpansion).toContain('count(exercise.id) not between 4 and 5');
     expect(finalExpansion).toContain('create or replace function private.tec_english_course_structure_valid_v2');
     expect(finalExpansion).toContain('private.tec_idiomas_v3_course_content_eligible(p_course_code,p_content_version)');
+    expect(finalExpansion).toContain('insert into private.tec_idiomas_v4_content_manifest(course_code,content_version,content_fingerprint)');
+    expect(finalExpansion).toContain("'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1'");
+    expect(finalExpansion).toContain('on conflict (course_code) do nothing');
+    expect(finalExpansion).toContain('create or replace function private.tec_idiomas_v8_course_fingerprint_valid');
+    expect(finalExpansion).toContain('private.tec_idiomas_v4_manifest_matches(p_course_code,p_content_version)');
     expect(finalExpansion).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
+  });
+
+  it('keeps the V8 event fingerprint immutable while validating expanded staged content', () => {
+    expect(v8PublicationTest).toContain('V8 historical event fingerprint changed');
+    expect(v8PublicationTest).toContain('private.tec_idiomas_v8_course_fingerprint_valid');
+    expect(v8PublicationTest).toContain('private.tec_idiomas_v3_course_content_eligible');
+    expect(v8PublicationTest).toContain('private.tec_idiomas_v4_manifest_matches');
+    expect(v8PublicationTest).toContain("'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 1, 21, 84, 588, 4, 16, 112");
+    expect(v8PublicationTest).toContain("'TEC_SPANISH_FOUNDATIONS_V1', 1, 19, 74, 518, 2, 8, 56");
+    expect(v8PublicationTest).toContain("'TEC_KOREAN_FOUNDATIONS_V1', 1, 19, 74, 518, 2, 8, 56");
+    expect(v8PublicationTest).toContain("'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', 1, 21, 84, 416, 4, 16, 76");
+    expect(v8PublicationTest).toContain('V8 staged expansion review state is invalid');
+    expect(v8PublicationTest).toContain('V8 historical publication state changed');
   });
 });

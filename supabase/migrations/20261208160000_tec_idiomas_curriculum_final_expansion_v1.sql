@@ -267,6 +267,13 @@ update private.tec_idiomas_v4_content_manifest manifest
    set content_fingerprint=private.tec_english_course_fingerprint(manifest.course_code,manifest.content_version)
  where manifest.course_code in ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER');
 
+insert into private.tec_idiomas_v4_content_manifest(course_code,content_version,content_fingerprint)
+select course.course_code,course.content_version,private.tec_english_course_fingerprint(course.course_code,course.content_version)
+  from public.tec_english_courses course
+ where course.course_code in ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1')
+   and course.content_version=1 and not course.is_test_fixture
+on conflict (course_code) do nothing;
+
 create or replace function private.tec_idiomas_v3_course_content_eligible(p_course_code text,p_content_version integer)
 returns boolean language sql stable security definer set search_path='' as $$
   select exists (select 1 from public.tec_english_courses course
@@ -283,9 +290,26 @@ returns boolean language sql stable security definer set search_path='' as $$
       and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and (lesson.content_version<>course.content_version or lesson.publication_status not in ('STAGING','PUBLISHED')))
       and not exists (select 1 from public.tec_english_exercises exercise join public.tec_english_lessons lesson on lesson.id=exercise.lesson_id join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and (exercise.content_version<>course.content_version or exercise.publication_status not in ('STAGING','PUBLISHED') or exercise.skill_code is null or exercise.difficulty_level not between 1 and 5))
       and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id left join public.tec_english_exercises exercise on exercise.lesson_id=lesson.id where unit.course_code=course.course_code group by lesson.id having case when course.course_code in ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1') then count(exercise.id)<>7 else count(exercise.id) not between 4 and 5 end)
-      and (course.course_code not in ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER') or private.tec_idiomas_v4_manifest_matches(course.course_code,course.content_version)));
+      and (course.course_code not in ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1','TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER') or private.tec_idiomas_v4_manifest_matches(course.course_code,course.content_version)));
 $$;
 revoke all on function private.tec_idiomas_v3_course_content_eligible(text,integer) from public,anon,authenticated;
+
+create or replace function private.tec_idiomas_v8_course_fingerprint_valid(p_course_code text,p_content_version integer)
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists (
+    select 1 from private.tec_english_technical_publication_events event
+     where event.course_code=p_course_code and event.content_version=p_content_version
+       and event.source_migration='20261030000200' and event.publication_kind='TECHNICAL_CATALOG'
+       and case when p_course_code in (
+         'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1',
+         'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
+       ) then private.tec_idiomas_v3_course_content_eligible(p_course_code,p_content_version)
+            and private.tec_idiomas_v4_manifest_matches(p_course_code,p_content_version)
+            else event.content_fingerprint=private.tec_english_course_fingerprint(p_course_code,p_content_version)
+       end
+  );
+$$;
+revoke all on function private.tec_idiomas_v8_course_fingerprint_valid(text,integer) from public,anon,authenticated;
 
 -- Route the six expanded tracks through the exact counts and fingerprints above;
 -- retain the historical structure rules for every pre-existing course version.
