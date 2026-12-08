@@ -362,6 +362,8 @@ create or replace function private.tec_english_course_available(
 returns boolean language sql stable security definer set search_path='' as $$
   select exists (
     select 1 from public.tec_english_courses course
+     join public.institutions institution on institution.id=p_institution_id
+     join public.accounts account on account.id=institution.account_id
      where course.course_code=p_course_code
        and (
          (p_test_mode and course.is_test_fixture)
@@ -378,14 +380,16 @@ returns boolean language sql stable security definer set search_path='' as $$
              and (not private.tec_idiomas_v3_course_allowed(course.course_code)
                or private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version))
            end
-           and exists (
+           and institution.active is true
+           and institution.suspended_at is null
+           and account.status='ACTIVE'
+           and public.is_institution_operational(institution.id)
+           and not exists (
              select 1 from public.tec_english_course_releases release
-             join public.institutions institution on institution.id=release.institution_id
               where release.course_code=course.course_code
                 and release.content_version=course.content_version
                 and release.institution_id=p_institution_id
-                and release.enabled
-                and private.tec_english_institution_release_eligible(institution.id)
+                and release.enabled is false
            )
          )
        )
