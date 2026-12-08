@@ -282,10 +282,45 @@ returns boolean language sql stable security definer set search_path='' as $$
       and not exists (select 1 from public.tec_english_units unit where unit.course_code=course.course_code and (unit.content_version<>course.content_version or unit.publication_status not in ('STAGING','PUBLISHED')))
       and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and (lesson.content_version<>course.content_version or lesson.publication_status not in ('STAGING','PUBLISHED')))
       and not exists (select 1 from public.tec_english_exercises exercise join public.tec_english_lessons lesson on lesson.id=exercise.lesson_id join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and (exercise.content_version<>course.content_version or exercise.publication_status not in ('STAGING','PUBLISHED') or exercise.skill_code is null or exercise.difficulty_level not between 1 and 5))
-      and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id left join public.tec_english_exercises exercise on exercise.lesson_id=lesson.id where unit.course_code=course.course_code group by lesson.id having case when course.course_code in ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1') then count(exercise.id)<>7 else count(exercise.id)<>5 end)
+      and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id left join public.tec_english_exercises exercise on exercise.lesson_id=lesson.id where unit.course_code=course.course_code group by lesson.id having case when course.course_code in ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1') then count(exercise.id)<>7 else count(exercise.id) not between 4 and 5 end)
       and (course.course_code not in ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER') or private.tec_idiomas_v4_manifest_matches(course.course_code,course.content_version)));
 $$;
 revoke all on function private.tec_idiomas_v3_course_content_eligible(text,integer) from public,anon,authenticated;
+
+-- Route the six expanded tracks through the exact counts and fingerprints above;
+-- retain the historical structure rules for every pre-existing course version.
+create or replace function private.tec_english_course_structure_valid_v2(p_course_code text,p_content_version integer)
+returns boolean language sql stable security definer set search_path='' as $$
+  select case
+    when p_course_code in (
+      'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1',
+      'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
+    ) and p_content_version=1 then private.tec_idiomas_v3_course_content_eligible(p_course_code,p_content_version)
+    else exists (
+      select 1 from public.tec_english_courses course
+       where course.course_code=p_course_code and course.content_version=p_content_version and not course.is_test_fixture
+         and case
+           when (p_course_code,p_content_version) in (
+             ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',1),('TEC_SPANISH_FOUNDATIONS_V2_BEGINNER',1),('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER',1)
+           ) then
+             (select count(*)=4 from public.tec_english_units unit where unit.course_code=course.course_code)
+             and (select count(*)=16 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code)
+             and (select count(*)=case when course.course_code='TEC_KOREAN_FOUNDATIONS_V2_BEGINNER' then 72 else 76 end from public.tec_english_exercises exercise join public.tec_english_lessons lesson on lesson.id=exercise.lesson_id join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code)
+             and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and ((select count(*) from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id) not between 4 and 5 or (select count(distinct exercise.exercise_type) from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id) not between 3 and 4 or exists (select 1 from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id and exercise.exercise_type not in ('MULTIPLE_CHOICE','MATCHING','FILL_BLANK','WORD_ORDER'))))
+           when (p_course_code,p_content_version) in (('TEC_ENGLISH_FOUNDATIONS_V2',4)) then
+             (select count(*)=2 from public.tec_english_units unit where unit.course_code=course.course_code)
+             and (select count(*)=8 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code)
+             and (select count(*)=56 from public.tec_english_exercises exercise join public.tec_english_lessons lesson on lesson.id=exercise.lesson_id join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code)
+             and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and ((select count(*) from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id)<>7 or (select count(distinct exercise.exercise_type) from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id)<>7 or exists (select 1 from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id and exercise.exercise_type not in ('MULTIPLE_CHOICE','WORD_ORDER','TRANSLATION','LISTENING','MATCHING','FILL_BLANK','SPEAKING'))))
+           else not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and ((select count(*) from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id)<>7 or (select count(distinct exercise.exercise_type) from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id)<>7))
+         end
+         and not exists (select 1 from public.tec_english_units unit where unit.course_code=course.course_code and unit.content_version<>course.content_version)
+         and not exists (select 1 from public.tec_english_lessons lesson join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and lesson.content_version<>course.content_version)
+         and not exists (select 1 from public.tec_english_exercises exercise join public.tec_english_lessons lesson on lesson.id=exercise.lesson_id join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=course.course_code and exercise.content_version<>course.content_version)
+    )
+  end;
+$$;
+revoke all on function private.tec_english_course_structure_valid_v2(text,integer) from public,anon,authenticated;
 
 do $$ begin
   if (select count(*) from _idiomas_final_units)<>22 or (select count(*) from _idiomas_final_lessons)<>136 then raise exception 'TEC_IDIOMAS_FINAL_EXPANSION_COUNT_MISMATCH'; end if;

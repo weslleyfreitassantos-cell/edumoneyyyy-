@@ -333,6 +333,9 @@ describe('Tec Idiomas curriculum expansion', () => {
     }
     expect(finalExpansion).toContain("'STAGING','PEDAGOGICAL_REVIEW_PENDING'");
     expect(finalExpansion).toContain('private.tec_english_course_fingerprint(manifest.course_code,manifest.content_version)');
+    expect(finalExpansion).toContain('count(exercise.id) not between 4 and 5');
+    expect(finalExpansion).toContain('create or replace function private.tec_english_course_structure_valid_v2');
+    expect(finalExpansion).toContain('private.tec_idiomas_v3_course_content_eligible(p_course_code,p_content_version)');
     expect(finalExpansion).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 });

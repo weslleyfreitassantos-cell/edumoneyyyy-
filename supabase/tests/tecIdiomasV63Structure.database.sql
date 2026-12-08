@@ -12,9 +12,12 @@ begin
   for profile in
     select * from (values
       ('TEC_ENGLISH_FOUNDATIONS_V2', 4, 2, 8, 56),
-      ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', 1, 4, 16, 76),
-      ('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER', 1, 4, 16, 72),
-      ('TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', 1, 4, 16, 76)
+      ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 1, 21, 84, 588),
+      ('TEC_SPANISH_FOUNDATIONS_V1', 1, 19, 74, 518),
+      ('TEC_KOREAN_FOUNDATIONS_V1', 1, 19, 74, 518),
+      ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', 1, 21, 84, 416),
+      ('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER', 1, 20, 82, 402),
+      ('TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', 1, 20, 82, 406)
     ) as expected(course_code, content_version, unit_count, lesson_count, exercise_count)
   loop
     if not private.tec_english_course_structure_valid_v2(profile.course_code, profile.content_version) then
