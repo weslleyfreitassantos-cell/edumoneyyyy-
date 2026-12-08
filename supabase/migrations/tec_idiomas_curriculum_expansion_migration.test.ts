@@ -72,6 +72,9 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(canonicalV3Seed).toContain('on conflict (course_code) do nothing');
     expect(canonicalV3Seed).toContain('TEC_LANGUAGE_COURSE_CONFLICT');
     expect(canonicalV3Seed).toContain('TEC_LANGUAGE_EXERCISE_CONFLICT');
+    expect(canonicalV3Seed).toContain('create temporary table _tec_lang_existing_states');
+    expect(canonicalV3Seed).toContain('TEC_LANGUAGE_EXISTING_STATE_CHANGED');
+    expect(canonicalV3Seed).not.toContain('TEC_LANGUAGE_CONTENT_NOT_STAGING');
     expect(canonicalV3Seed).toContain("'PEDAGOGICAL_REVIEW_PENDING'");
     expect(canonicalV3Seed).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
