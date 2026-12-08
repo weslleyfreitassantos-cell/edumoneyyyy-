@@ -657,6 +657,55 @@ jobs:
           trap - EXIT
           db_container="$(docker ps --format '{{.Names}}' | awk '/^supabase_db_/ { print; exit }')"
           test -n "$db_container"
+          echo 'Diagnosing V3 canonical-seed differences against the already-loaded V3.3 catalog (no writes; values omitted).'
+          {
+            awk '$0 == "do $$ begin" { blocks++; if (blocks == 2) exit } { print }' \
+              supabase/migrations/20261208090000_tec_idiomas_v3_canonical_seed.sql
+            cat <<'SQL'
+          with differences as (
+            select 'course'::text as entity, expected.course_code as record_id,
+                   array_agg(seed.key order by seed.key) as fields
+              from _tec_lang_courses expected
+              join public.tec_english_courses actual using (course_code)
+              cross join lateral jsonb_each(to_jsonb(expected)) seed
+             where to_jsonb(actual) -> seed.key is distinct from seed.value
+             group by expected.course_code
+            union all
+            select 'unit', expected.id, array_agg(seed.key order by seed.key)
+              from _tec_lang_units expected
+              join public.tec_english_units actual using (id)
+              cross join lateral jsonb_each(to_jsonb(expected)) seed
+             where to_jsonb(actual) -> seed.key is distinct from seed.value
+             group by expected.id
+            union all
+            select 'lesson', expected.id, array_agg(seed.key order by seed.key)
+              from _tec_lang_lessons expected
+              join public.tec_english_lessons actual using (id)
+              cross join lateral jsonb_each(to_jsonb(expected)) seed
+             where to_jsonb(actual) -> seed.key is distinct from seed.value
+             group by expected.id
+            union all
+            select 'exercise', expected.id, array_agg(seed.key order by seed.key)
+              from _tec_lang_exercises expected
+              join public.tec_english_exercises actual using (id)
+              cross join lateral jsonb_each(to_jsonb(expected)) seed
+             where to_jsonb(actual) -> seed.key is distinct from seed.value
+             group by expected.id
+          )
+          select entity,
+                 string_agg(format('%s [%s]', record_id, array_to_string(fields, ',')), E'\n' order by record_id)
+            from differences
+           group by entity
+           order by entity;
+
+          select course.course_code, course.content_version, course.publication_status,
+                 course.review_status, private.tec_english_course_fingerprint(course.course_code, course.content_version) as current_fingerprint
+            from public.tec_english_courses course
+           where course.course_code in (select course_code from _tec_lang_courses)
+           order by course.course_code;
+          rollback;
+          SQL
+          } | docker exec -i "$db_container" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -At
           migration_state="$(docker exec "$db_container" psql -X -U postgres -d postgres -A -t -v ON_ERROR_STOP=1 -c "select (exists(select 1 from supabase_migrations.schema_migrations where version = '20261108173911') and not exists(select 1 from supabase_migrations.schema_migrations where version = '20261109000100'))::text")"
           if [[ "$migration_state" == 'true' ]]; then
             echo 'Replaying only V13 in the disposable database to expose the PostgreSQL diagnostic.'
