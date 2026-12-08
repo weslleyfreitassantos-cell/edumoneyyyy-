@@ -20,6 +20,7 @@ interface PersistentAudioCache {
 
 interface PersistentAudioElement {
   currentTime: number;
+  playbackRate: number;
   onended: HTMLAudioElement['onended'];
   onerror: HTMLAudioElement['onerror'];
   pause: () => void;
@@ -197,6 +198,7 @@ export function createPersistentMediaLanguageAudioProvider(
       if (currentPlaybackId !== playbackId) return;
       currentObjectUrl = createObjectUrl(blob);
       const audio = createAudio(currentObjectUrl);
+      audio.playbackRate = Math.min(2, Math.max(0.5, request.rate ?? 1));
       currentAudio = audio;
       audio.onended = () => {
         if (currentPlaybackId !== playbackId) return;

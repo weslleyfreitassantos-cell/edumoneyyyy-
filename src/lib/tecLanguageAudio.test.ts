@@ -24,13 +24,18 @@ afterEach(() => {
 describe('Tec Idiomas audio provider', () => {
   it('preloads licensed public audio into persistent cache and plays the cached asset', async () => {
     const url = '/language-audio/en-us/hello.mp3';
-    const response = new Response(new Blob(['audio']), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+    let response: Response;
+    response = {
+      ok: true,
+      clone: () => response,
+      blob: async () => ({} as Blob),
+    } as Response;
     let cachedResponse: Response | undefined;
     const cache = {
       match: vi.fn(async () => cachedResponse),
       put: vi.fn(async (_url: string, value: Response) => { cachedResponse = value; }),
     };
-    const audio = { play: vi.fn(async () => undefined), pause: vi.fn(), currentTime: 0, onended: null as HTMLAudioElement['onended'], onerror: null as HTMLAudioElement['onerror'] };
+    const audio = { play: vi.fn(async () => undefined), pause: vi.fn(), currentTime: 0, playbackRate: 1, onended: null as HTMLAudioElement['onended'], onerror: null as HTMLAudioElement['onerror'] };
     const fallback = { play: vi.fn(() => true), stop: vi.fn() };
     const provider = createPersistentMediaLanguageAudioProvider(
       () => url,
@@ -43,12 +48,13 @@ describe('Tec Idiomas audio provider', () => {
       },
       fallback,
     );
-    const request = { text: 'Hello', locale: 'en-US' };
+    const request = { text: 'Hello', locale: 'en-US', rate: 0.75 };
 
     await expect(provider.preload?.(request)).resolves.toBe(true);
-    expect(cache.put).toHaveBeenCalledWith(url, expect.any(Response));
+    expect(cache.put).toHaveBeenCalledWith(url, response);
     expect(provider.play(request)).toBe(true);
     await vi.waitFor(() => expect(audio.play).toHaveBeenCalledOnce());
+    expect(audio.playbackRate).toBe(0.75);
     expect(cache.match).toHaveBeenCalledWith(url);
     expect(fallback.stop).toHaveBeenCalledOnce();
     expect(fallback.play).not.toHaveBeenCalled();
