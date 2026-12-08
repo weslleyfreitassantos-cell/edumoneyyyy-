@@ -29,6 +29,10 @@ const depthBatch = readFileSync(
   new URL('./20261208150000_tec_idiomas_unit_depth_v1.sql', import.meta.url),
   'utf8',
 );
+const finalExpansion = readFileSync(
+  new URL('./20261208160000_tec_idiomas_curriculum_final_expansion_v1.sql', import.meta.url),
+  'utf8',
+);
 
 describe('Tec Idiomas curriculum expansion', () => {
   it('versions the canonical V3 baseline before the additive expansion', () => {
@@ -268,5 +272,37 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(depthBatch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS_V2['),]/);
     expect(depthBatch).not.toMatch(/TEC_ENGLISH_FOUNDATIONS['),]/);
     expect(depthBatch).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
+  });
+
+  it('completes the final staged curriculum balance across all six tracks', () => {
+    const contentSeed = finalExpansion.split('insert into public.tec_english_units')[0] ?? '';
+    const unitRows = contentSeed.match(/^\s*\('(en|es|ko)-[^']+-unit-\d+'/gm) ?? [];
+    const lessonRows = contentSeed.match(/^\s*\('(TEC_[^']+)',\s*'[^']+-unit-\d+',\s*'[^']+-u\d+-l\d+'/gm) ?? [];
+    const courseTotals = new Map([
+      ['TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 24],
+      ['TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', 24],
+      ['TEC_SPANISH_FOUNDATIONS_V1', 22],
+      ['TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', 22],
+      ['TEC_KOREAN_FOUNDATIONS_V1', 22],
+      ['TEC_KOREAN_FOUNDATIONS_V2_BEGINNER', 22],
+    ]);
+    expect(unitRows).toHaveLength(22);
+    expect(lessonRows).toHaveLength(136);
+    const lessonIds = lessonRows.map((row) => row.match(/,\s*'([^']+-u\d+-l\d+)'/)?.[1]);
+    expect(new Set(lessonIds).size).toBe(136);
+    for (const [course, count] of courseTotals) {
+      expect(lessonRows.filter((row) => row.includes(`('${course}',`))).toHaveLength(count);
+    }
+    expect(finalExpansion).toContain('sum(jsonb_array_length(vocabulary)) from _idiomas_final_lessons) <> 680');
+    expect(finalExpansion).toContain('sum(jsonb_array_length(phrases)) from _idiomas_final_lessons) <> 1362');
+    expect(finalExpansion).toContain("<> 22 or (select count(*) from _idiomas_final_lessons) <> 136");
+    expect(finalExpansion).toContain('<>816 then raise exception');
+    expect(finalExpansion).toContain("'audio_text',content.p3->>0");
+    for (const type of ['LISTENING', 'WORD_ORDER', 'TRANSLATION', 'SPEAKING']) {
+      expect(finalExpansion).toContain(`'type','${type}'`);
+    }
+    expect(finalExpansion).toContain("'STAGING','PEDAGOGICAL_REVIEW_PENDING'");
+    expect(finalExpansion).toContain('private.tec_english_course_fingerprint(manifest.course_code,manifest.content_version)');
+    expect(finalExpansion).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 });
