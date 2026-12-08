@@ -29,10 +29,13 @@ describe('TecLanguageWordIntroduction', () => {
     render(<TecLanguageWordIntroduction words={words} onSelfAssessment={assess} onComplete={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
-    expect(screen.getByText('ponte')).toBeTruthy();
+    expect(screen.getAllByText('ponte').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Cross the bridge.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir bridge' }));
     expect(audio.playLanguageAudio).toHaveBeenCalledWith(expect.objectContaining({ text: 'bridge', locale: 'en-US', rate: 1, voiceId: 'voice-en' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar associação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ponte' }));
+    expect(screen.getByRole('status').textContent).toContain('associou a palavra corretamente');
     fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
 
     await waitFor(() => expect(assess).toHaveBeenCalledWith('word-1', 5, 'LISTENING', false));
@@ -55,5 +58,58 @@ describe('TecLanguageWordIntroduction', () => {
     expect(assess).toHaveBeenLastCalledWith('word-1', 2, 'READING', true);
     fireEvent.click(screen.getByRole('button', { name: 'Concluir apresentação' }));
     expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it('checks recognition with lesson translations and records a missed answer as reading practice', async () => {
+    const assess = vi.fn().mockResolvedValue(undefined);
+    const wordsWithDuplicateTranslation = [
+      ...words,
+      { ...words[1], id: 'word-3', word: 'stream' },
+      { id: 'word-4', locale: 'en-US' as const, word: 'stone', translation: 'pedra', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+    ];
+    render(<TecLanguageWordIntroduction words={wordsWithDuplicateTranslation} onSelfAssessment={assess} onComplete={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar associação' }));
+    const options = screen.getAllByRole('button').filter((button) => ['ponte', 'rio', 'pedra'].includes(button.textContent ?? ''));
+    expect(options).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'rio' }));
+
+    expect(screen.getByRole('alert').textContent).toContain('A tradução correta é “ponte”');
+    expect(screen.getAllByText('ponte').length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Quero praticar' }));
+    await waitFor(() => expect(assess).toHaveBeenCalledWith('word-1', 2, 'READING', true));
+    expect(screen.getByRole('button', { name: 'Próxima palavra' })).toBeTruthy();
+  });
+
+  it('offers a listening challenge without revealing the source word before the answer', async () => {
+    const assess = vi.fn().mockResolvedValue(undefined);
+    render(<TecLanguageWordIntroduction words={words} onSelfAssessment={assess} onComplete={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escutar e responder' }));
+    expect(screen.getByText('Escute e descubra')).toBeTruthy();
+    expect(screen.queryByText('bridge')).toBeNull();
+    expect(screen.getByRole('button', { name: 'ponte' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir palavra' }));
+    expect(screen.getByRole('button', { name: 'ponte' }).hasAttribute('disabled')).toBe(false);
+    expect(audio.playLanguageAudio).toHaveBeenCalledWith(expect.objectContaining({ text: 'bridge', locale: 'en-US' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ponte' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
+
+    await waitFor(() => expect(assess).toHaveBeenCalledWith('word-1', 5, 'LISTENING', false));
+  });
+
+  it('keeps listening choices locked on audio failure and provides a text-mode fallback', () => {
+    audio.playLanguageAudio.mockReturnValueOnce(false);
+    render(<TecLanguageWordIntroduction words={words} onSelfAssessment={vi.fn()} onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escutar e responder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir palavra' }));
+
+    expect(screen.getByRole('alert').textContent).toContain('Não foi possível reproduzir o áudio');
+    expect(screen.getByRole('button', { name: 'ponte' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Usar associação escrita' }));
+    expect(screen.getByRole('button', { name: 'ponte' }).hasAttribute('disabled')).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, Mic, Plus, Square, Trash2, Volume2 } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Mic, Plus, Square, Trash2, Volume2, X } from 'lucide-react';
 
 import { getLanguageAudioRate, playLanguageAudio } from '../../lib/tecLanguageAudio';
 import { getLanguageSpeechRecognition, normalizeLanguageSpeechComparison, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
@@ -43,6 +43,9 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
   const [reviewHistory, setReviewHistory] = useState<Awaited<ReturnType<typeof tecEnglishService.getVocabularyReviewHistory>>>([]);
   const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [historyVersion, setHistoryVersion] = useState(0);
+  const [flashcardQueue, setFlashcardQueue] = useState<string[]>([]);
+  const [flashcardPosition, setFlashcardPosition] = useState(0);
+  const [flashcardRevealed, setFlashcardRevealed] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [speechText, setSpeechText] = useState('');
@@ -144,8 +147,8 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
     }
   }
 
-  async function rateWord(entry: TecLanguageVocabularyEntry, quality: number, usedHint: boolean) {
-    if (!institutionId || busyId) return;
+  async function rateWord(entry: TecLanguageVocabularyEntry, quality: number, usedHint: boolean, reviewModality = modality): Promise<boolean> {
+    if (!institutionId || busyId) return false;
     setBusyId(entry.id);
     setError('');
     setMessage('');
@@ -156,11 +159,33 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
       setReviewedNowId(entry.id);
       setHistoryVersion((version) => version + 1);
       setMessage(`Revisão registrada. Próxima revisão: ${new Date(reviewed.next_review_at).toLocaleDateString('pt-BR')}.`);
+      return true;
     } catch {
       setError('Não foi possível registrar a revisão. Seu progresso anterior foi preservado.');
+      return false;
     } finally {
       setBusyId('');
     }
+  }
+
+  function startFlashcards() {
+    setFlashcardQueue(visibleEntries.map((entry) => entry.id));
+    setFlashcardPosition(0);
+    setFlashcardRevealed(false);
+    setError('');
+    setMessage('');
+  }
+
+  async function rateFlashcard(entry: TecLanguageVocabularyEntry, quality: number) {
+    const saved = await rateWord(entry, quality, true, 'READING');
+    if (!saved) return;
+    if (flashcardPosition + 1 >= flashcardQueue.length) {
+      setFlashcardQueue([]);
+      setMessage('Sessão rápida concluída. Seu calendário de revisões foi atualizado.');
+      return;
+    }
+    setFlashcardPosition((position) => position + 1);
+    setFlashcardRevealed(false);
   }
 
   async function loadMore() {
@@ -289,6 +314,35 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
               <option value="READING">Leitura</option><option value="LISTENING">Escuta</option><option value="WRITTEN">Escrita</option><option value="SPEAKING">Fala</option>
             </select>
           </label>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" disabled={!visibleEntries.length || status !== 'ready' || Boolean(busyId)} onClick={startFlashcards} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-700 px-3 text-sm font-bold text-white hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"><BookOpen className="h-4 w-4" aria-hidden="true" />Sessão rápida</button>
+            {flashcardQueue.length > 0 ? <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{flashcardQueue.length} cartões na fila</span> : null}
+          </div>
+          {flashcardQueue.length > 0 ? (() => {
+            const currentFlashcard = entries.find((entry) => entry.id === flashcardQueue[flashcardPosition]);
+            if (!currentFlashcard) return <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-rose-800 dark:text-rose-200"><span>Este cartão não está mais disponível. Encerre e inicie uma nova sessão.</span><button type="button" onClick={() => setFlashcardQueue([])} className="min-h-9 rounded-md border border-current px-2 font-bold">Encerrar sessão</button></div>;
+            return <section aria-labelledby="tec-vocabulary-flashcard-title" className="mt-4 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900 dark:bg-sky-950/20 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><p className="text-xs font-extrabold uppercase tracking-wide text-sky-800 dark:text-sky-200">Revisão por cartões · {flashcardPosition + 1} de {flashcardQueue.length}</p><h3 id="tec-vocabulary-flashcard-title" className="mt-1 text-xl font-extrabold text-slate-950 dark:text-white">{currentFlashcard.word}</h3></div>
+                <button type="button" aria-label="Encerrar sessão rápida" onClick={() => setFlashcardQueue([])} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"><X className="h-4 w-4" aria-hidden="true" /></button>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white dark:bg-slate-800" role="progressbar" aria-label="Progresso da sessão rápida" aria-valuemin={1} aria-valuemax={flashcardQueue.length} aria-valuenow={flashcardPosition + 1}><div className="h-full rounded-full bg-sky-600 transition-[width]" style={{ width: `${((flashcardPosition + 1) / flashcardQueue.length) * 100}%` }} /></div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => playWord(currentFlashcard)} aria-label={`Ouvir ${currentFlashcard.word}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-sky-300 px-3 text-sm font-bold text-sky-900 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:text-sky-100 dark:hover:bg-slate-900"><Volume2 className="h-4 w-4" aria-hidden="true" />Ouvir</button>
+                {!flashcardRevealed ? <button type="button" onClick={() => setFlashcardRevealed(true)} className="min-h-10 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Revelar significado</button> : <>
+                  <p className="w-full text-lg font-bold text-sky-900 dark:text-sky-100">{currentFlashcard.translation}</p>
+                  {currentFlashcard.definition ? <p className="w-full text-sm leading-6 text-slate-700 dark:text-slate-300">{currentFlashcard.definition}</p> : null}
+                  {currentFlashcard.examples.map((example, index) => <p key={`${currentFlashcard.id}-flashcard-${index}`} className="w-full text-sm text-slate-700 dark:text-slate-300">{example.sentence}{example.translation ? ` · ${example.translation}` : ''}</p>)}
+                  <div className="mt-1 flex flex-wrap gap-2" aria-label="Avaliar lembrança">
+                    <button type="button" disabled={Boolean(busyId)} onClick={() => void rateFlashcard(currentFlashcard, 1)} className="min-h-10 rounded-lg border border-amber-300 px-3 text-sm font-bold text-amber-900 disabled:opacity-50 dark:border-amber-900 dark:text-amber-200">Esqueci</button>
+                    <button type="button" disabled={Boolean(busyId)} onClick={() => void rateFlashcard(currentFlashcard, 3)} className="min-h-10 rounded-lg border border-sky-300 px-3 text-sm font-bold text-sky-900 disabled:opacity-50 dark:border-sky-900 dark:text-sky-200">Lembrei com esforço</button>
+                    <button type="button" disabled={Boolean(busyId)} onClick={() => void rateFlashcard(currentFlashcard, 5)} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-sm font-bold text-white disabled:opacity-50">Lembrei facilmente</button>
+                  </div>
+                  {busyId === currentFlashcard.id ? <span role="status" className="text-sm text-slate-600 dark:text-slate-300">Salvando revisão…</span> : null}
+                </>}
+              </div>
+            </section>;
+          })() : null}
           <div className="mt-4 border-y border-slate-200 py-3 dark:border-slate-700">
             <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="min-h-10 text-sm font-bold text-sky-800 hover:underline dark:text-sky-200">{historyOpen ? 'Ocultar histórico de revisões' : 'Ver histórico de revisões'}</button>
             {historyOpen ? <div className="mt-2" aria-live="polite">

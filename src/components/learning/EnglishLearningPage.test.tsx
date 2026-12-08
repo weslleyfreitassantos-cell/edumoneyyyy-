@@ -467,9 +467,9 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(api.prepareLessonVocabulary).toHaveBeenCalledWith('institution-1', 'session-1');
     expect(play).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning' }));
-    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 1, voiceId: '' });
+    expect(play).toHaveBeenCalledWith(expect.objectContaining({ text: 'Good morning', locale: 'en-US', rate: 1, voiceId: '' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning devagar' }));
-    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 0.75, voiceId: '' });
+    expect(play).toHaveBeenCalledWith(expect.objectContaining({ text: 'Good morning', locale: 'en-US', rate: 0.75, voiceId: '' }));
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
     expect(screen.getByText('Bom dia')).toBeTruthy();
     expect(screen.getByText('Good morning, Ana.')).toBeTruthy();
@@ -502,10 +502,14 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(play.mock.calls.map(([request]) => request.text)).toEqual(['Good morning', 'Good night']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar associação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bom dia' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Próxima palavra' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Próxima palavra' }));
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Praticar associação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Boa noite' }));
     fireEvent.click(screen.getByRole('button', { name: 'Quero praticar' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Concluir apresentação' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Concluir apresentação' }));

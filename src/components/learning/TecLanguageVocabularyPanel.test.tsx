@@ -167,6 +167,32 @@ describe('TecLanguageVocabularyPanel', () => {
     expect(screen.queryByText('harvest')).toBeNull();
   });
 
+  it('runs a quick flashcard session through the existing spaced-review service and retries failures in place', async () => {
+    vocabularyApi.getVocabulary.mockResolvedValue([makeEntry()]);
+    vocabularyApi.reviewVocabulary
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(makeEntry({ status: 'LEARNING', exposures: 1, mastery_score: 30, interval_days: 1 }));
+    render(<TecLanguageVocabularyPanel institutionId="institution-a" locale="en-US" />);
+    fireEvent.click(screen.getByRole('button', { name: /Meu vocabulário/ }));
+    await screen.findByText('harvest');
+    fireEvent.click(screen.getByRole('button', { name: 'Sessão rápida' }));
+
+    const session = screen.getByRole('region', { name: 'harvest' });
+    expect(within(session).getByText('harvest')).toBeTruthy();
+    expect(within(session).queryByText('colheita')).toBeNull();
+    fireEvent.click(within(session).getByRole('button', { name: 'Revelar significado' }));
+    expect(within(session).getByText('colheita')).toBeTruthy();
+    fireEvent.click(within(session).getByRole('button', { name: 'Lembrei facilmente' }));
+    expect(await screen.findByText('Não foi possível registrar a revisão. Seu progresso anterior foi preservado.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'harvest' })).getByText('harvest')).toBeTruthy();
+
+    fireEvent.click(within(screen.getByRole('region', { name: 'harvest' })).getByRole('button', { name: 'Lembrei facilmente' }));
+    await waitFor(() => expect(vocabularyApi.reviewVocabulary).toHaveBeenCalledTimes(2));
+    expect(vocabularyApi.reviewVocabulary).toHaveBeenLastCalledWith('institution-a', 'vocab-1', 5, 'READING', true);
+    expect(await screen.findByText('Sessão rápida concluída. Seu calendário de revisões foi atualizado.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'harvest' })).toBeNull();
+  });
+
   it('compares speech recognition text with the target without presenting it as phonetic scoring', async () => {
     let recognition: { lang: string; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void } | undefined;
     class MockRecognition {

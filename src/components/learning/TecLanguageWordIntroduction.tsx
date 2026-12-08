@@ -13,7 +13,11 @@ interface TecLanguageWordIntroductionProps {
 export default function TecLanguageWordIntroduction({ words, onSelfAssessment, onComplete }: TecLanguageWordIntroductionProps) {
   const [position, setPosition] = useState(0);
   const [meaningRevealed, setMeaningRevealed] = useState(false);
+  const [challengeStarted, setChallengeStarted] = useState(false);
+  const [challengeUsesAudio, setChallengeUsesAudio] = useState(false);
+  const [challengeAnswer, setChallengeAnswer] = useState<string | null>(null);
   const [heardAudio, setHeardAudio] = useState(false);
+  const [audioError, setAudioError] = useState(false);
   const [assessedWordIds, setAssessedWordIds] = useState<string[]>([]);
   const [assessmentSaving, setAssessmentSaving] = useState(false);
   const [assessmentError, setAssessmentError] = useState(false);
@@ -22,6 +26,10 @@ export default function TecLanguageWordIntroduction({ words, onSelfAssessment, o
 
   const assessmentSaved = assessedWordIds.includes(word.id);
   const isLast = position === words.length - 1;
+  const recognitionOptions = getRecognitionOptions(words, position);
+  const canChallenge = recognitionOptions.length > 1;
+  const challengeCorrect = challengeAnswer === word.translation.trim();
+  const hideWordForListening = challengeStarted && challengeUsesAudio && challengeAnswer === null;
   const advance = () => {
     if (isLast) {
       onComplete();
@@ -29,7 +37,11 @@ export default function TecLanguageWordIntroduction({ words, onSelfAssessment, o
     }
     setPosition((current) => current + 1);
     setMeaningRevealed(false);
+    setChallengeStarted(false);
+    setChallengeUsesAudio(false);
+    setChallengeAnswer(null);
     setHeardAudio(false);
+    setAudioError(false);
     setAssessmentError(false);
   };
 
@@ -41,13 +53,27 @@ export default function TecLanguageWordIntroduction({ words, onSelfAssessment, o
     setAssessmentSaving(true);
     setAssessmentError(false);
     try {
-      await onSelfAssessment(word.id, quality, heardAudio ? 'LISTENING' : 'READING', usedHint);
+      const modality = heardAudio ? 'LISTENING' : 'READING';
+      await onSelfAssessment(word.id, quality, modality, usedHint);
       setAssessedWordIds((current) => current.includes(word.id) ? current : [...current, word.id]);
     } catch {
       setAssessmentError(true);
     } finally {
       setAssessmentSaving(false);
     }
+  }
+
+  function playWord(rate: number) {
+    setAudioError(false);
+    const started = playLanguageAudio({
+      text: word.word,
+      locale: word.locale,
+      rate,
+      voiceId: getLanguageAudioVoice(word.locale),
+      onError: () => { setHeardAudio(false); setAudioError(true); },
+    });
+    if (started) setHeardAudio(true);
+    else setAudioError(true);
   }
 
   return (
@@ -61,22 +87,41 @@ export default function TecLanguageWordIntroduction({ words, onSelfAssessment, o
       </div>
       <article className="mt-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900" aria-live="polite">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0"><p className="break-words text-2xl font-extrabold text-slate-950 dark:text-white">{word.word}</p>
-            {meaningRevealed ? <>
+          <div className="min-w-0"><p className="break-words text-2xl font-extrabold text-slate-950 dark:text-white">{hideWordForListening ? 'Escute e descubra' : word.word}</p>
+              {meaningRevealed && (!challengeStarted || challengeAnswer !== null) ? <>
               <p className="mt-1 break-words text-base font-bold text-sky-800 dark:text-sky-200">{word.translation}</p>
               {word.phonetic ? <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pronúncia: {word.phonetic}</p> : null}
               {word.part_of_speech ? <p className="mt-1 text-sm italic text-slate-600 dark:text-slate-300">{word.part_of_speech}</p> : null}
-            </> : <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pense no significado e depois confira.</p>}
+            </> : <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{challengeStarted ? 'Escolha a tradução que combina com esta palavra.' : 'Pense no significado e depois confira.'}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => { setHeardAudio(true); playLanguageAudio({ text: word.word, locale: word.locale, rate: getLanguageAudioRate(word.locale), voiceId: getLanguageAudioVoice(word.locale) }); }} aria-label={`Ouvir ${word.word}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sky-300 px-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:text-sky-100"><Volume2 className="h-4 w-4" aria-hidden="true" />Ouvir</button>
-            <button type="button" onClick={() => { setHeardAudio(true); playLanguageAudio({ text: word.word, locale: word.locale, rate: Math.max(0.5, getLanguageAudioRate(word.locale) * 0.75), voiceId: getLanguageAudioVoice(word.locale) }); }} aria-label={`Ouvir ${word.word} devagar`} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-slate-100">Devagar</button>
+            <button type="button" onClick={() => playWord(getLanguageAudioRate(word.locale))} aria-label={hideWordForListening ? 'Ouvir palavra' : `Ouvir ${word.word}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sky-300 px-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-800 dark:text-sky-100"><Volume2 className="h-4 w-4" aria-hidden="true" />Ouvir</button>
+            <button type="button" onClick={() => playWord(Math.max(0.5, getLanguageAudioRate(word.locale) * 0.75))} aria-label={hideWordForListening ? 'Ouvir palavra devagar' : `Ouvir ${word.word} devagar`} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:text-slate-100">Devagar</button>
           </div>
         </div>
         {meaningRevealed && word.definition ? <p className="mt-3 text-sm leading-6 text-slate-700 dark:text-slate-300">{word.definition}</p> : null}
         {meaningRevealed && word.examples.length > 0 ? <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">{word.examples.map((example, index) => <p key={`${word.id}-${index}`} className="text-sm leading-6 text-slate-700 dark:text-slate-300">{example.sentence}{example.translation ? <span className="text-slate-500 dark:text-slate-400"> · {example.translation}</span> : null}</p>)}</div> : null}
       </article>
-      {meaningRevealed && !assessmentSaved ? <div className="mt-4 rounded-xl border border-sky-200 bg-white p-3 dark:border-sky-900 dark:bg-slate-900">
+      {challengeStarted ? <section aria-labelledby="word-recognition-title" className="mt-4 rounded-xl border border-sky-200 bg-white p-4 dark:border-sky-900 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="text-xs font-extrabold uppercase tracking-wide text-sky-800 dark:text-sky-200">{challengeUsesAudio ? 'Escutar' : 'Associar'}</p><h3 id="word-recognition-title" className="mt-1 font-bold text-slate-950 dark:text-white">{challengeUsesAudio ? 'Ouça a palavra e escolha o significado.' : <>Qual é o significado de “{word.word}”?</>}</h3></div>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Escolha uma opção</span>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {recognitionOptions.map((option) => {
+            const selected = challengeAnswer === option;
+            const isCorrectOption = challengeAnswer !== null && option === word.translation;
+            const optionStyle = challengeAnswer === null ? 'border-slate-200 hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-slate-800' : isCorrectOption ? 'border-emerald-500 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100' : selected ? 'border-rose-400 bg-rose-50 text-rose-950 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-100' : 'border-slate-200 opacity-70 dark:border-slate-700';
+            return <button key={option} type="button" disabled={challengeAnswer !== null || (challengeUsesAudio && !heardAudio)} aria-pressed={selected} onClick={() => setChallengeAnswer(option)} className={`min-h-12 rounded-lg border px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-default ${optionStyle}`}>{option}</button>;
+          })}
+        </div>
+        {challengeUsesAudio && !heardAudio && !audioError ? <p role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">Ouça a palavra para liberar as opções.</p> : null}
+        {audioError && challengeUsesAudio ? <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-rose-800 dark:text-rose-200"><span>Não foi possível reproduzir o áudio. Você pode tentar novamente ou responder pela associação escrita.</span><button type="button" onClick={() => { setChallengeUsesAudio(false); setAudioError(false); }} className="min-h-9 rounded-md border border-current px-2 font-bold">Usar associação escrita</button></div> : null}
+        {challengeAnswer !== null ? <p role={challengeCorrect ? 'status' : 'alert'} className={`mt-3 text-sm font-semibold ${challengeCorrect ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}`}>
+          {challengeCorrect ? 'Isso! Você associou a palavra corretamente.' : `Quase. A tradução correta é “${word.translation}”.`}
+        </p> : null}
+      </section> : null}
+      {meaningRevealed && !assessmentSaved && (!challengeStarted || challengeAnswer !== null) ? <div className="mt-4 rounded-xl border border-sky-200 bg-white p-3 dark:border-sky-900 dark:bg-slate-900">
         <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Como foi lembrar desta palavra?</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" disabled={assessmentSaving} onClick={() => void saveAssessment(5, false)} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-sm font-bold text-white disabled:opacity-60">Lembrei</button>
@@ -86,9 +131,27 @@ export default function TecLanguageWordIntroduction({ words, onSelfAssessment, o
         {assessmentError ? <p role="alert" className="mt-2 text-sm font-semibold text-rose-700 dark:text-rose-300">Não foi possível salvar sua revisão. Tente novamente.</p> : null}
       </div> : null}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        {position > 0 ? <button type="button" disabled={assessmentSaving} onClick={() => { setPosition((current) => current - 1); setMeaningRevealed(false); setHeardAudio(false); setAssessmentError(false); }} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-bold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-900"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Anterior</button> : <span />}
-        {!meaningRevealed ? <button type="button" onClick={() => setMeaningRevealed(true)} className="min-h-10 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Revelar significado</button> : assessmentSaved ? <button type="button" onClick={advance} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">{isLast ? 'Concluir apresentação' : 'Próxima palavra'}<ArrowRight className="h-4 w-4" aria-hidden="true" /></button> : null}
+        {position > 0 ? <button type="button" disabled={assessmentSaving} onClick={() => { setPosition((current) => current - 1); setMeaningRevealed(false); setChallengeStarted(false); setChallengeUsesAudio(false); setChallengeAnswer(null); setHeardAudio(false); setAudioError(false); setAssessmentError(false); }} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-bold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-900"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Anterior</button> : <span />}
+        {!meaningRevealed ? <button type="button" onClick={() => setMeaningRevealed(true)} className="min-h-10 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Revelar significado</button> : canChallenge && !challengeStarted ? <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { setChallengeStarted(true); setChallengeUsesAudio(false); }} className="min-h-10 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Praticar associação</button><button type="button" onClick={() => { setChallengeStarted(true); setChallengeUsesAudio(true); }} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sky-700 px-3 text-sm font-bold text-sky-800 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-sky-400 dark:text-sky-200 dark:hover:bg-slate-900"><Volume2 className="h-4 w-4" aria-hidden="true" />Escutar e responder</button></div> : assessmentSaved ? <button type="button" onClick={advance} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">{isLast ? 'Concluir apresentação' : 'Próxima palavra'}<ArrowRight className="h-4 w-4" aria-hidden="true" /></button> : null}
       </div>
     </section>
   );
+}
+
+function getRecognitionOptions(words: TecLanguageLessonWord[], position: number): string[] {
+  const target = words[position];
+  if (!target?.translation.trim()) return [];
+  const seen = new Set([target.translation.trim().toLocaleLowerCase()]);
+  const distractors = words.flatMap((candidate, index) => {
+    const value = candidate.translation.trim();
+    const normalized = value.toLocaleLowerCase();
+    if (index === position || !value || seen.has(normalized)) return [];
+    seen.add(normalized);
+    return [value];
+  }).slice(0, 3);
+  if (distractors.length === 0) return [];
+  const options = [...distractors];
+  const correctIndex = position % (options.length + 1);
+  options.splice(correctIndex, 0, target.translation.trim());
+  return options;
 }
