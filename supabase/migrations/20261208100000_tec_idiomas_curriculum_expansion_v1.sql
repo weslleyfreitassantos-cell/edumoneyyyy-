@@ -83,7 +83,7 @@ insert into public.tec_english_exercises
    left_items, right_items, audio_text, accepted_answers, answer_key, explanation,
    content_version, author, publication_status, review_status, skill_code,
    difficulty_level, dialogue_speaker, dialogue_context)
-select expansion.lesson_id || '-e' || item.position,
+select expansion.lesson_id || '-e' || item.position::text,
        expansion.lesson_id, item.position::integer, exercise.type, exercise.instruction,
        exercise.prompt, coalesce(exercise.options, '[]'::jsonb), coalesce(exercise.word_bank, '[]'::jsonb),
        coalesce(exercise.left_items, '[]'::jsonb), coalesce(exercise.right_items, '[]'::jsonb),
