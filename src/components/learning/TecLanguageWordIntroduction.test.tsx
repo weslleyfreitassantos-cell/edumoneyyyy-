@@ -112,4 +112,22 @@ describe('TecLanguageWordIntroduction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Usar associação escrita' }));
     expect(screen.getByRole('button', { name: 'ponte' }).hasAttribute('disabled')).toBe(false);
   });
+
+  it('keeps accented Spanish words intact through listening recognition and review persistence', async () => {
+    const assess = vi.fn().mockResolvedValue(undefined);
+    const spanishWords: TecLanguageLessonWord[] = [
+      { ...words[0], id: 'es-word-1', locale: 'es-ES', word: 'árbol', translation: 'árvore' },
+      { ...words[1], id: 'es-word-2', locale: 'es-ES', word: 'río', translation: 'rio' },
+    ];
+    render(<TecLanguageWordIntroduction words={spanishWords} onSelfAssessment={assess} onComplete={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escutar e responder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir palavra' }));
+    expect(audio.playLanguageAudio).toHaveBeenCalledWith(expect.objectContaining({ text: 'árbol', locale: 'es-ES' }));
+    fireEvent.click(screen.getByRole('button', { name: 'árvore' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
+
+    await waitFor(() => expect(assess).toHaveBeenCalledWith('es-word-1', 5, 'LISTENING', false));
+  });
 });
