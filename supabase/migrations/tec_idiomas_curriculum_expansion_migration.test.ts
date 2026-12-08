@@ -34,6 +34,26 @@ const finalExpansion = readFileSync(
   'utf8',
 );
 
+function hasBalancedSqlParentheses(sql: string) {
+  let depth = 0;
+  let quoted = false;
+  for (let index = 0; index < sql.length; index += 1) {
+    if (sql[index] === "'") {
+      if (quoted && sql[index + 1] === "'") {
+        index += 1;
+        continue;
+      }
+      quoted = !quoted;
+      continue;
+    }
+    if (quoted) continue;
+    if (sql[index] === '(') depth += 1;
+    if (sql[index] === ')') depth -= 1;
+    if (depth < 0) return false;
+  }
+  return depth === 0 && !quoted;
+}
+
 describe('Tec Idiomas curriculum expansion', () => {
   it('versions the canonical V3 baseline before the additive expansion', () => {
     const rowCount = (table: string, nextBlock: string) => {
@@ -127,10 +147,17 @@ describe('Tec Idiomas curriculum expansion', () => {
 
   it('adds a balanced, staged content batch to all six current tracks', () => {
     const unitSeed = [...scaleUp.matchAll(/insert into _idiomas_units values([\s\S]*?);/g)].map((match) => match[1]).join('\n');
-    const lessonRows = scaleUp.match(/^\('TEC_[^']+','[^']+','[^']+-u\d+-l[12]'/gm) ?? [];
+    const lessonRowMatches = [...scaleUp.matchAll(/^\('TEC_[^']+','[^']+','[^']+-u\d+-l[12]'/gm)];
+    const lessonRows = lessonRowMatches.map((match) => match[0]);
     const authoredContent = scaleUp.split('insert into public.tec_english_units')[0] ?? '';
+    const lessonSqlRows = lessonRowMatches.map((match, index) => {
+      const next = lessonRowMatches[index + 1]?.index ?? scaleUp.indexOf('insert into public.tec_english_units', match.index);
+      return scaleUp.slice(match.index, next);
+    });
     expect(unitSeed.match(/^\('TEC_/gm)).toHaveLength(24);
     expect(lessonRows).toHaveLength(48);
+    expect(lessonSqlRows).toHaveLength(48);
+    expect(lessonSqlRows.every(hasBalancedSqlParentheses)).toBe(true);
     expect(authoredContent.match(/jsonb_build_array\(jsonb_build_array/g)).toHaveLength(48);
     expect(authoredContent.match(/jsonb_build_object\('target'/g)).toHaveLength(480);
 
