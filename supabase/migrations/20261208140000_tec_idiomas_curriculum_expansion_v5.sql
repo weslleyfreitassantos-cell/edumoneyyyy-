@@ -199,8 +199,6 @@ insert into _idiomas_v5_lessons values
 ('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER','ko-v2b-unit-17','ko-v2b-u17-l2',2,'계획을 바꿔요','비가 올 것 같아서 준호와 친구는 실내에서 만날 곳을 정하고 새 시간을 확인합니다.',jsonb_build_array(jsonb_build_array('비','chuva'),jsonb_build_array('실내','ambiente interno'),jsonb_build_array('박물관','museu'),jsonb_build_array('바꾸다','mudar'),jsonb_build_array('확인하다','confirmar')),jsonb_build_array(jsonb_build_object('target','오늘 비가 올 수 있어요.','pt','Pode chover hoje.'),jsonb_build_object('target','실내에서 만나요.','pt','Vamos nos encontrar em um local fechado.'),jsonb_build_object('target','박물관이 열려 있어요.','pt','O museu está aberto.'),jsonb_build_object('target','시간을 바꿀 수 있어요?','pt','Podemos mudar o horário?'),jsonb_build_object('target','새 계획을 확인해 주세요.','pt','Por favor, confirme o novo plano.'),jsonb_build_object('target','메시지를 보낼게요.','pt','Vou enviar uma mensagem.'),jsonb_build_object('target','카페가 박물관 옆에 있어요.','pt','O café fica ao lado do museu.'),jsonb_build_object('target','열한 시에 만나요.','pt','Vamos nos encontrar às onze.'),jsonb_build_object('target','우산이 있어요.','pt','Tenho um guarda-chuva.'),jsonb_build_object('target','거기에서 만나요.','pt','Vamos nos encontrar lá.')),'준호','[{"speaker":"친구","text":"비가 올 것 같아요. 박물관에서 만날까요?"},{"speaker":"준호","text":"좋아요. 열한 시에 거기에서 만나요."}]'::jsonb);
 
 insert into public.tec_english_units
-
-insert into public.tec_english_units
   (id, course_code, position, title, description, content_version, author, publication_status, review_status)
 select id, course_code, position, title, description, 1,
        'Equipe de conteúdo Tec Escola', 'STAGING', 'PEDAGOGICAL_REVIEW_PENDING'
