@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   },
   knowledgeGraph: { data: [] as Array<Record<string, any>>, isLoading: false, isError: false, refetch: vi.fn() },
   guidedAttempts: { data: [] as Array<Record<string, any>>, isLoading: false, isError: false, refetch: vi.fn() },
+  languageProgress: { data: null as Record<string, any> | null, isLoading: false, isError: false, error: null as Error | null, refetch: vi.fn() },
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ profile: { id: 'teacher-1' } }) }));
@@ -28,6 +29,7 @@ vi.mock('../../hooks/useLearningCenter', () => ({
   useTeacherLearningStudents: () => ({ data: [] }),
   useTeacherLearningStudentDetail: () => state.detail,
   useTeacherGuidedLearningAttempts: () => state.guidedAttempts,
+  useTeacherTecLanguageProgress: () => state.languageProgress,
 }));
 vi.mock('../../hooks/useAdaptiveLearning', () => ({ useTeacherStudentKnowledgeGraph: () => state.knowledgeGraph }));
 
@@ -52,6 +54,10 @@ beforeEach(() => {
   state.guidedAttempts.data = [];
   state.guidedAttempts.isLoading = false;
   state.guidedAttempts.isError = false;
+  state.languageProgress.data = null;
+  state.languageProgress.isLoading = false;
+  state.languageProgress.isError = false;
+  state.languageProgress.error = null;
   vi.clearAllMocks();
 });
 
@@ -127,6 +133,41 @@ describe('TeacherStudentDetailPage', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('Este aluno não está no seu escopo pedagógico.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
+  });
+
+  it('shows only aggregated language metrics and distinguishes activity days from unmeasured study time', () => {
+    state.languageProgress.data = {
+      courses: [{
+        course_code: 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', title: 'Inglês',
+        completed_lessons: 2, total_lessons: 8, xp: 40, current_streak: 3,
+        units: [{ unit_id: 'unit-1', title: 'Primeiros passos', completed_lessons: 2, total_lessons: 4, average_score: 75 }],
+        modalities: [{ type: 'LISTENING', attempts: 4, correct_attempts: 3 }],
+      }],
+      vocabulary: [{ locale: 'en-US', total_words: 12, learned_words: 4, due_words: 3, needs_review_words: 2 }],
+      study_days_30: 5,
+      study_time_minutes: null,
+      study_time_reason: 'O sistema ainda não registra duração confiável de estudo.',
+    };
+
+    renderPage();
+
+    expect(screen.getByRole('region', { name: 'Progresso em Tec Idiomas' })).toBeTruthy();
+    expect(screen.getByText('2/8 lições · 40 XP · sequência 3 dia(s)')).toBeTruthy();
+    expect(screen.getByText(/12 palavras · 4 aprendidas · 3 para revisar/)).toBeTruthy();
+    expect(screen.getByText(/5 dia\(s\) com respostas/)).toBeTruthy();
+    expect(screen.getByText(/não registra duração confiável/)).toBeTruthy();
+  });
+
+  it('does not convert a teacher authorization denial into an empty language report', () => {
+    state.languageProgress.data = null;
+    state.languageProgress.isError = true;
+    state.languageProgress.error = new Error('LEARNING_TEACHER_SUBJECT_SCOPE_DENIED');
+
+    renderPage();
+
+    expect(screen.getByText('Este estudante não está no seu escopo pedagógico.')).toBeTruthy();
+    expect(screen.queryByText('Ainda não há progresso registrado em cursos de idiomas publicados.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
   });
 });

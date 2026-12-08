@@ -48,6 +48,40 @@ export interface LearningClass {
   name: string;
 }
 
+export interface TeacherTecLanguageProgress {
+  courses: Array<{
+    course_code: string;
+    title: string;
+    units: Array<{
+      unit_id: string;
+      title: string;
+      completed_lessons: number;
+      total_lessons: number;
+      average_score: number | null;
+      last_activity_at: string | null;
+    }>;
+    completed_lessons: number;
+    total_lessons: number;
+    last_activity_at: string | null;
+    xp: number;
+    current_streak: number;
+    longest_streak: number;
+    last_study_date: string | null;
+    modalities: Array<{ type: string; attempts: number; correct_attempts: number }>;
+  }>;
+  vocabulary: Array<{
+    locale: string;
+    total_words: number;
+    learned_words: number;
+    due_words: number;
+    needs_review_words: number;
+    last_reviewed_at: string | null;
+  }>;
+  study_days_30: number;
+  study_time_minutes: number | null;
+  study_time_reason: string;
+}
+
 interface TeacherLearningSubjectRow {
   subject_id: string;
   subject_name: string;
@@ -1887,6 +1921,16 @@ export const learningCenterService = {
   teacherGuidedAttempts: (institutionId: string, studentId: string, classId: string, subjectId: string) =>
     read<LearningTeacherGuidedAttempt[]>(
       supabase.rpc('get_teacher_guided_learning_attempts', {
+        p_institution_id: institutionId,
+        p_student_id: studentId,
+        p_class_id: classId,
+        p_subject_id: subjectId,
+      }),
+    ),
+
+  teacherTecLanguageProgress: (institutionId: string, studentId: string, classId: string, subjectId: string) =>
+    read<TeacherTecLanguageProgress>(
+      supabase.rpc('get_teacher_tec_language_progress_v1', {
         p_institution_id: institutionId,
         p_student_id: studentId,
         p_class_id: classId,
