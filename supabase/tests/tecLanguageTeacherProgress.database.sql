@@ -41,8 +41,8 @@ insert into public.tec_english_units(id, course_code, position, title, descripti
 values ('LANG_REPORT_UNIT', 'LANG_REPORT_COURSE_20261207', 1, 'Primeiros passos', 'Unidade de fixture', 1, 'CI', 'PUBLISHED', 'PEDAGOGICAL_REVIEWED');
 insert into public.tec_english_lessons(id, unit_id, position, title, introduction, xp_reward, content_version, author, publication_status, review_status)
 values ('LANG_REPORT_LESSON', 'LANG_REPORT_UNIT', 1, 'Saudações', 'Aula de fixture', 10, 1, 'CI', 'PUBLISHED', 'PEDAGOGICAL_REVIEWED');
-insert into public.tec_english_exercises(id, lesson_id, position, exercise_type, instruction, prompt, answer_key, explanation, content_version, author, publication_status, review_status)
-values ('LANG_REPORT_EXERCISE', 'LANG_REPORT_LESSON', 1, 'LISTENING', 'Ouça', 'Hello', '{}', 'Fixture', 1, 'CI', 'PUBLISHED', 'PEDAGOGICAL_REVIEWED');
+insert into public.tec_english_exercises(id, lesson_id, position, exercise_type, instruction, prompt, answer_key, explanation, content_version, author, publication_status, review_status, skill_code)
+values ('LANG_REPORT_EXERCISE', 'LANG_REPORT_LESSON', 1, 'LISTENING', 'Ouça', 'Hello', '{}', 'Fixture', 1, 'CI', 'PUBLISHED', 'PEDAGOGICAL_REVIEWED', 'language_report');
 insert into public.tec_english_lesson_sessions(id, institution_id, student_id, lesson_id, status, completed_at)
 values ('94000000-0000-0000-0000-000000000042', '92000000-0000-0000-0000-000000000041', '94000000-0000-0000-0000-000000000041', 'LANG_REPORT_LESSON', 'COMPLETED', now());
 insert into public.tec_english_lesson_progress(institution_id, student_id, lesson_id, best_score, last_session_id)
