@@ -159,6 +159,9 @@ jobs:
             'supabase/migrations/20261109000100_guided_study_bncc_content_recovery_v13.sql'
             'supabase/migrations/20261111000200_guided_study_v16_2_math_physics_content.sql'
             'supabase/migrations/20261111000300_guided_study_v17_em1_subject_strands.sql'
+            # It depends on the V8 technical publication audit table, which is
+            # deliberately created after loading the historical V3.3 catalog.
+            'supabase/migrations/20261208160000_tec_idiomas_curriculum_final_expansion_v1.sql'
           )
           moved_migrations=()
           restore_migration() {

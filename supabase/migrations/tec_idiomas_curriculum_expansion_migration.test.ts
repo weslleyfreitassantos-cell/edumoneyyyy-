@@ -37,6 +37,10 @@ const v8PublicationTest = readFileSync(
   new URL('../tests/tecIdiomasV8Publication.database.sql', import.meta.url),
   'utf8',
 );
+const ciWorkflow = readFileSync(
+  new URL('../../.github/workflows/ci.yml', import.meta.url),
+  'utf8',
+);
 
 function hasBalancedSqlParentheses(sql: string) {
   let depth = 0;
@@ -359,5 +363,13 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(v8PublicationTest).toContain("'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', 1, 21, 84, 416, 4, 16, 76");
     expect(v8PublicationTest).toContain('V8 staged expansion review state is invalid');
     expect(v8PublicationTest).toContain('V8 historical publication state changed');
+  });
+
+  it('defers the V8-dependent final expansion only during disposable startup', () => {
+    const startup = ciWorkflow.split('      - name: Iniciar Supabase descartável')[1]?.split('      - name: Validar o escopo de revisão')[0] ?? '';
+    expect(startup).toContain('20261030000200_tec_idiomas_explicit_institution_release.sql');
+    expect(startup).toContain('20261208160000_tec_idiomas_curriculum_final_expansion_v1.sql');
+    expect(ciWorkflow).toContain('      - name: Aplicar migration V8 após carregar o catálogo canônico');
+    expect(ciWorkflow).toContain('if npx supabase migration up --local; then');
   });
 });
