@@ -303,8 +303,14 @@ returns boolean language sql stable security definer set search_path='' as $$
        and case when p_course_code in (
          'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1',
          'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
-       ) then private.tec_idiomas_v3_course_content_eligible(p_course_code,p_content_version)
-            and private.tec_idiomas_v4_manifest_matches(p_course_code,p_content_version)
+       ) then event.content_fingerprint = case p_course_code
+              when 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION' then '7364e2f7e460e0547b71d27fb802cf8a'
+              when 'TEC_SPANISH_FOUNDATIONS_V1' then '9867948cfbb963887dfb5de12f644a6d'
+              when 'TEC_KOREAN_FOUNDATIONS_V1' then '4ec9dff599c82a8bd6ef39c3c31f577d'
+              when 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER' then 'e88be160e84a605b7b2be5348db65038'
+              when 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER' then 'f5fb9c9c9ebe4f9fa1453791a2e0d7fe'
+              when 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER' then '308116e9fb684b4df75ddebdcb418c86'
+              else null end
             else event.content_fingerprint=private.tec_english_course_fingerprint(p_course_code,p_content_version)
        end
   );
@@ -345,6 +351,47 @@ returns boolean language sql stable security definer set search_path='' as $$
   end;
 $$;
 revoke all on function private.tec_english_course_structure_valid_v2(text,integer) from public,anon,authenticated;
+
+-- The access path checks the complete current manifest once. Avoid repeating its
+-- full-catalog fingerprint and structural scans through the historical V8 gate.
+create or replace function private.tec_english_course_available(
+  p_institution_id uuid,
+  p_course_code text,
+  p_test_mode boolean
+)
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists (
+    select 1 from public.tec_english_courses course
+     where course.course_code=p_course_code
+       and (
+         (p_test_mode and course.is_test_fixture)
+         or (
+           not p_test_mode and not course.is_test_fixture
+           and course.publication_status='PUBLISHED'
+           and private.tec_idiomas_v8_course_version_allowed(course.course_code,course.content_version)
+           and private.tec_idiomas_v8_course_fingerprint_valid(course.course_code,course.content_version)
+           and case when course.course_code in (
+             'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1',
+             'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
+           ) then private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version)
+           else private.tec_english_course_structure_valid_v2(course.course_code,course.content_version)
+             and (not private.tec_idiomas_v3_course_allowed(course.course_code)
+               or private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version))
+           end
+           and exists (
+             select 1 from public.tec_english_course_releases release
+             join public.institutions institution on institution.id=release.institution_id
+              where release.course_code=course.course_code
+                and release.content_version=course.content_version
+                and release.institution_id=p_institution_id
+                and release.enabled
+                and private.tec_english_institution_release_eligible(institution.id)
+           )
+         )
+       )
+  );
+$$;
+revoke all on function private.tec_english_course_available(uuid,text,boolean) from public,anon,authenticated;
 
 do $$ begin
   if (select count(*) from _idiomas_final_units)<>22 or (select count(*) from _idiomas_final_lessons)<>136 then raise exception 'TEC_IDIOMAS_FINAL_EXPANSION_COUNT_MISMATCH'; end if;

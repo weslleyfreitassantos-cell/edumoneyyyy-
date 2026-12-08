@@ -348,7 +348,10 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(finalExpansion).toContain("'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1'");
     expect(finalExpansion).toContain('on conflict (course_code) do nothing');
     expect(finalExpansion).toContain('create or replace function private.tec_idiomas_v8_course_fingerprint_valid');
-    expect(finalExpansion).toContain('private.tec_idiomas_v4_manifest_matches(p_course_code,p_content_version)');
+    expect(finalExpansion).toContain("when 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION' then '7364e2f7e460e0547b71d27fb802cf8a'");
+    expect(finalExpansion).toContain('create or replace function private.tec_english_course_available');
+    expect(finalExpansion).toContain('private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version)');
+    expect(finalExpansion).toContain('full-catalog fingerprint and structural scans');
     expect(finalExpansion).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 
