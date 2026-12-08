@@ -130,4 +130,38 @@ describe('TecLanguageWordIntroduction', () => {
 
     await waitFor(() => expect(assess).toHaveBeenCalledWith('es-word-1', 5, 'LISTENING', false));
   });
+
+  it('lets the student write a word from audio and records the written review modality', async () => {
+    const assess = vi.fn().mockResolvedValue(undefined);
+    render(<TecLanguageWordIntroduction words={words} onSelfAssessment={assess} onComplete={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever palavra' }));
+    expect(screen.queryByText('bridge')).toBeNull();
+    expect((screen.getByLabelText('Escreva a palavra que ouviu') as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir palavra' }));
+    fireEvent.change(screen.getByLabelText('Escreva a palavra que ouviu'), { target: { value: 'Bridge' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir palavra' }));
+
+    expect(screen.getByRole('status').textContent).toContain('Grafia correta');
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
+    await waitFor(() => expect(assess).toHaveBeenCalledWith('word-1', 5, 'WRITTEN', false));
+  });
+
+  it('lets the student use the revealed word in their own sentence before reviewing it', async () => {
+    const assess = vi.fn().mockResolvedValue(undefined);
+    render(<TecLanguageWordIntroduction words={words} onSelfAssessment={assess} onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Usar em uma frase' }));
+    const sentence = screen.getByLabelText('Escreva uma frase com a palavra bridge');
+    fireEvent.change(sentence, { target: { value: 'The river is wide.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir frase' }));
+    expect(screen.getByRole('alert').textContent).toContain('Inclua a palavra bridge');
+
+    fireEvent.change(sentence, { target: { value: 'We crossed the bridge today.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir frase' }));
+    expect(screen.getByRole('status').textContent).toContain('A palavra foi usada');
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
+    await waitFor(() => expect(assess).toHaveBeenCalledWith('word-1', 5, 'WRITTEN', false));
+  });
 });
