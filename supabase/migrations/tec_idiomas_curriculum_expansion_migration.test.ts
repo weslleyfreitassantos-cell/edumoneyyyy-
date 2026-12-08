@@ -44,6 +44,8 @@ describe('Tec Idiomas curriculum expansion', () => {
     }
     expect(contentSeed.match(/'en-[^']+-u5-l1'|'es-[^']+-u3-l1'|'ko-[^']+-u3-l1'|'es-[^']+-u5-l1'|'ko-[^']+-u5-l1'/g)).toHaveLength(6);
     expect(migration.match(/jsonb_build_object\('type'/g)).toHaveLength(36);
+    expect(migration.match(/^jsonb_build_array\($/gm)).toHaveLength(6);
+    expect(migration).not.toMatch(/^jsonb_build_array\s*$/m);
     expect(migration).toContain("'STAGING', 'PEDAGOGICAL_REVIEW_PENDING'");
     expect(migration).toContain('on conflict (id) do nothing');
     expect(migration).not.toMatch(/TEC_ENGLISH_FOUNDATIONS_V2['),]/);
