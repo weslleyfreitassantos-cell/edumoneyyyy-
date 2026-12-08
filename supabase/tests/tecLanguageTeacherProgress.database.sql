@@ -26,6 +26,8 @@ insert into public.classes(id, institution_id, academic_year_id, name, grade_lev
 values ('93000000-0000-0000-0000-000000000043', '92000000-0000-0000-0000-000000000041', '93000000-0000-0000-0000-000000000041', 'Turma A', '1');
 insert into public.subjects(id, institution_id, name, code)
 values ('93000000-0000-0000-0000-000000000044', '92000000-0000-0000-0000-000000000041', 'Língua Portuguesa', 'LANG_REPORT_TEST');
+insert into public.class_curriculum_items(institution_id, class_id, subject_id, weekly_lessons, lesson_duration_minutes, needs_review, active)
+values ('92000000-0000-0000-0000-000000000041', '93000000-0000-0000-0000-000000000043', '93000000-0000-0000-0000-000000000044', 2, 50, false, true);
 insert into public.subject_offerings(class_id, subject_id, teacher_profile_id, term_id)
 values ('93000000-0000-0000-0000-000000000043', '93000000-0000-0000-0000-000000000044', '91000000-0000-0000-0000-000000000041', '93000000-0000-0000-0000-000000000042');
 insert into public.students(id, profile_id, institution_id, registration_number)

@@ -21,9 +21,9 @@ import EnglishExerciseCard from './EnglishExerciseCard';
 import LanguageCourseSwitcher from './LanguageCourseSwitcher';
 import TecLanguageVocabularyPanel from './TecLanguageVocabularyPanel';
 import TecLanguageWordIntroduction from './TecLanguageWordIntroduction';
-import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
+import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult, type TecLanguageVocabularyModality } from '../../services/tecEnglishService';
 import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
-import { getLanguageAudioAutoPlay, getLanguageAudioRate, playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
+import { getLanguageAudioAutoPlay, getLanguageAudioRate, getLanguageAudioVoice, playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import { isTecLanguageLocale, type TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
@@ -213,7 +213,7 @@ export default function EnglishLearningPage() {
       const word = lessonVocabulary[nextIndex++];
       if (!word) return;
       const advance = () => playNextWord();
-      if (!playLanguageAudio({ text: word.word, locale: word.locale, rate: getLanguageAudioRate(word.locale), onEnd: advance, onError: advance })) advance();
+      if (!playLanguageAudio({ text: word.word, locale: word.locale, rate: getLanguageAudioRate(word.locale), voiceId: getLanguageAudioVoice(word.locale), onEnd: advance, onError: advance })) advance();
     };
     playNextWord();
     return () => {
@@ -742,6 +742,12 @@ export default function EnglishLearningPage() {
     }
   }
 
+  async function assessLessonVocabulary(wordId: string, quality: number, modality: TecLanguageVocabularyModality, usedHint: boolean) {
+    if (!currentInstitutionId) throw new Error('A instituição atual não está disponível.');
+    await tecEnglishService.reviewVocabulary(currentInstitutionId, wordId, quality, modality, usedHint);
+    void refreshLearningHome();
+  }
+
   async function continueAfterAnswer() {
     if (!answerResult?.is_correct || !session) return;
     if (answerResult.session_complete) {
@@ -824,7 +830,7 @@ export default function EnglishLearningPage() {
           <p className="mt-4 text-lg leading-7 text-slate-700 dark:text-slate-200"><KoreanText text={session.lesson_intro} enabled={showKoreanRomanization} /></p>
           {lessonVocabularyStatus === 'loading' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 p-4 text-sm font-semibold text-sky-900 dark:bg-sky-950/40 dark:text-sky-100"><span role="status">Preparando as palavras desta etapa…</span><button type="button" onClick={() => setScreen('lesson')} className="min-h-10 rounded-lg border border-sky-800/30 px-3 font-bold">Pular apresentação e iniciar</button></div> : null}
           {lessonVocabularyStatus === 'error' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span>Não foi possível carregar a apresentação de palavras. Você ainda pode iniciar os desafios.</span><button type="button" onClick={() => setLessonVocabularyRetry((value) => value + 1)} className="min-h-10 rounded-lg border border-amber-800/30 px-3 font-bold">Tentar novamente</button></div> : null}
-          {lessonVocabularyStatus === 'ready' && lessonVocabulary.length > 0 ? <TecLanguageWordIntroduction words={lessonVocabulary} onComplete={() => setLessonVocabularyIntroduced(true)} /> : null}
+          {lessonVocabularyStatus === 'ready' && lessonVocabulary.length > 0 ? <TecLanguageWordIntroduction words={lessonVocabulary} onSelfAssessment={assessLessonVocabulary} onComplete={() => setLessonVocabularyIntroduced(true)} /> : null}
           {lessonVocabularyStatus === 'ready' && lessonVocabulary.length === 0 ? <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Esta etapa não tem uma lista de vocabulário aprovada separadamente. Os desafios continuam disponíveis.</p> : null}
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
             <span className="rounded-full bg-sky-50 px-3 py-2 dark:bg-sky-950/50">{session.total_exercises} desafios curtos</span>

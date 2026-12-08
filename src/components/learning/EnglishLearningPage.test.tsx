@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   resetActivity: vi.fn(),
   getLearningHome: vi.fn(),
   prepareLessonVocabulary: vi.fn(),
+  reviewVocabulary: vi.fn(),
   startSkillReview: vi.fn(),
   submitSkillReview: vi.fn(),
 }));
@@ -130,6 +131,7 @@ beforeEach(() => {
   api.resetActivity.mockResolvedValue({ ...makeSession(), session_id: 'session-restarted' });
   api.getLearningHome.mockResolvedValue({ due_reviews: 0, due_skills: [], weak_skills: [], stats: { xp: 0, current_streak: 0, longest_streak: 0, last_study_date: null } });
   api.prepareLessonVocabulary.mockResolvedValue([]);
+  api.reviewVocabulary.mockResolvedValue({ id: 'word-1' });
   api.startSkillReview.mockResolvedValue({ skill_code: 'greetings', label: 'Cumprimentos', mastery_score: 35, difficulty_level: 1, exercise: { ...exercise, id: 'review-1', skill_code: 'greetings' } });
   api.submitSkillReview.mockResolvedValue({ is_correct: true, feedback: 'Muito bem!', explanation: 'Resposta correta.', skill_code: 'greetings', mastery_score: 60, difficulty_level: 2, next_review_at: '2026-12-08T12:00:00.000Z' });
 });
@@ -465,13 +467,15 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(api.prepareLessonVocabulary).toHaveBeenCalledWith('institution-1', 'session-1');
     expect(play).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning' }));
-    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 1 });
+    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 1, voiceId: '' });
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir Good morning devagar' }));
-    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 0.75 });
+    expect(play).toHaveBeenCalledWith({ text: 'Good morning', locale: 'en-US', rate: 0.75, voiceId: '' });
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
     expect(screen.getByText('Bom dia')).toBeTruthy();
     expect(screen.getByText('Good morning, Ana.')).toBeTruthy();
     expect(screen.getByText('expressão')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
+    await waitFor(() => expect(api.reviewVocabulary).toHaveBeenCalledWith('institution-1', 'word-1', 5, 'LISTENING', false));
     fireEvent.click(screen.getByRole('button', { name: 'Concluir apresentação' }));
     expect(screen.getByRole('button', { name: 'Começar os desafios' }).hasAttribute('disabled')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
@@ -498,8 +502,12 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(play.mock.calls.map(([request]) => request.text)).toEqual(['Good morning', 'Good night']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrei' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Próxima palavra' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Próxima palavra' }));
     fireEvent.click(screen.getByRole('button', { name: 'Revelar significado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quero praticar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Concluir apresentação' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Concluir apresentação' }));
     fireEvent.click(screen.getByRole('button', { name: 'Começar os desafios' }));
     expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
