@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Mic, Plus, Square, Trash2, Volume2 } from 'lucide-react';
 
 import { playLanguageAudio } from '../../lib/tecLanguageAudio';
-import { getLanguageSpeechRecognition, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
+import { getLanguageSpeechRecognition, normalizeLanguageSpeechComparison, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
 import type { TecLanguageLocale } from '../../lib/tecLanguage';
 import { tecEnglishService, type TecLanguageVocabularyEntry, type TecLanguageVocabularyStatus } from '../../services/tecEnglishService';
 
@@ -18,10 +18,6 @@ const statusLabel: Record<TecLanguageVocabularyStatus, string> = {
   LEARNED: 'Aprendida',
   NEEDS_REVIEW: 'Precisa revisar',
 };
-
-function comparableSpeechText(value: string): string {
-  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
-}
 
 export default function TecLanguageVocabularyPanel({ institutionId, locale }: TecLanguageVocabularyPanelProps) {
   const [expanded, setExpanded] = useState(false);
@@ -217,7 +213,7 @@ export default function TecLanguageVocabularyPanel({ institutionId, locale }: Te
       const transcript = event.results[0]?.[0]?.transcript?.trim();
       if (transcript) {
         setSpeechText(transcript);
-        const matches = comparableSpeechText(transcript) === comparableSpeechText(entry.word);
+        const matches = normalizeLanguageSpeechComparison(transcript, locale) === normalizeLanguageSpeechComparison(entry.word, locale);
         setSpeechMatchesTarget(matches);
         setMessage(matches ? 'A transcrição corresponde à palavra-alvo.' : 'A transcrição ficou diferente da palavra-alvo. Tente novamente ou continue sem o microfone.');
       }

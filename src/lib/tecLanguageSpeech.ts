@@ -22,3 +22,10 @@ export function getLanguageSpeechRecognition(): LanguageSpeechRecognitionConstru
   const speechWindow = window as SpeechWindow;
   return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
 }
+
+export function normalizeLanguageSpeechComparison(value: string, locale: string): string {
+  const normalized = value.normalize('NFC');
+  let lowercased: string;
+  try { lowercased = normalized.toLocaleLowerCase(locale); } catch { lowercased = normalized.toLowerCase(); }
+  return lowercased.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+}
