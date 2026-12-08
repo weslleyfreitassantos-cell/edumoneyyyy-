@@ -9,6 +9,10 @@ const followup = readFileSync(
   new URL('./20261208110000_tec_idiomas_curriculum_expansion_v2.sql', import.meta.url),
   'utf8',
 );
+const scaleUp = readFileSync(
+  new URL('./20261208120000_tec_idiomas_curriculum_expansion_v3.sql', import.meta.url),
+  'utf8',
+);
 
 describe('Tec Idiomas curriculum expansion', () => {
   it('adds original staged lessons across the six active V3/V4 course tracks', () => {
@@ -62,5 +66,45 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(followup).toContain('private.tec_idiomas_v4_manifest_matches(course.course_code, course.content_version)');
     expect(followup).toContain('private.tec_english_course_fingerprint(manifest.course_code, manifest.content_version)');
     expect(followup).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
+  });
+
+  it('adds a balanced, staged content batch to all six current tracks', () => {
+    const unitSeed = [...scaleUp.matchAll(/insert into _idiomas_units values([\s\S]*?);/g)].map((match) => match[1]).join('\n');
+    const lessonRows = scaleUp.match(/^\('TEC_[^']+','[^']+','[^']+-u\d+-l[12]'/gm) ?? [];
+    const authoredContent = scaleUp.split('insert into public.tec_english_units')[0] ?? '';
+    expect(unitSeed.match(/^\('TEC_/gm)).toHaveLength(24);
+    expect(lessonRows).toHaveLength(48);
+    expect(authoredContent.match(/jsonb_build_array\(jsonb_build_array/g)).toHaveLength(48);
+    expect(authoredContent.match(/jsonb_build_object\('target'/g)).toHaveLength(480);
+
+    const expectedPerCourse = new Map([
+      ['TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 8],
+      ['TEC_SPANISH_FOUNDATIONS_V1', 8],
+      ['TEC_KOREAN_FOUNDATIONS_V1', 8],
+      ['TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', 8],
+      ['TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', 8],
+      ['TEC_KOREAN_FOUNDATIONS_V2_BEGINNER', 8],
+    ]);
+    for (const [course, expected] of expectedPerCourse) {
+      expect(lessonRows.filter((row) => row.startsWith(`('${course}',`))).toHaveLength(expected);
+      expect(unitSeed.match(new RegExp(`^\\('${course}',`, 'gm'))).toHaveLength(4);
+    }
+    const ids = lessonRows.map((row) => row.match(/,'([^']+-u\d+-l[12])'/)?.[1]);
+    expect(new Set(ids).size).toBe(48);
+    expect(scaleUp).toContain("'STAGING', 'PEDAGOGICAL_REVIEW_PENDING'");
+    expect(scaleUp).toContain('on conflict (id) do nothing');
+    expect(scaleUp).toContain('private.tec_english_course_fingerprint(manifest.course_code, manifest.content_version)');
+    expect(scaleUp).toContain('then 182');
+    expect(scaleUp).toContain('then 126');
+    expect(scaleUp).toContain('then 122');
+    expect(scaleUp).toContain("'type','LISTENING'");
+    expect(scaleUp).toContain("'type','WORD_ORDER'");
+    expect(scaleUp).toContain("'type','SPEAKING'");
+    expect(scaleUp).toContain('jsonb_object_agg(word.value->>0,word.value->>1)');
+    expect(scaleUp).toContain("'answer_key',jsonb_build_object('pairs',content.all_pairs)");
+    expect(scaleUp).toContain('jsonb_array_elements(lesson.vocabulary)');
+    expect(scaleUp).not.toMatch(/TEC_ENGLISH_FOUNDATIONS_V2['),]/);
+    expect(scaleUp).not.toMatch(/TEC_ENGLISH_FOUNDATIONS['),]/);
+    expect(scaleUp).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 });
