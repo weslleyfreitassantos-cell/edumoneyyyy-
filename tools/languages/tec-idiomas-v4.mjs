@@ -279,6 +279,10 @@ export function buildManifest(compiled = compileCourses()) {
   };
 }
 
+export function normalizeGeneratedText(value) {
+  return value.replace(/\r\n?/gu, '\n');
+}
+
 export async function generate() {
   const compiled = compileCourses();
   const errors = validateCourses(compiled);
@@ -299,7 +303,10 @@ export async function checkGeneratedFiles() {
   const expectedManifest = `${JSON.stringify(buildManifest(compiled), null, 2)}\n`;
   const actualSql = await readFile(migrationPath, 'utf8').catch(() => '');
   const actualManifest = await readFile(manifestPath, 'utf8').catch(() => '');
-  if (actualSql !== expectedSql || actualManifest !== expectedManifest) throw new Error('V4 generated migration or manifest is stale; run the generate command.');
+  if (normalizeGeneratedText(actualSql) !== normalizeGeneratedText(expectedSql)
+    || normalizeGeneratedText(actualManifest) !== normalizeGeneratedText(expectedManifest)) {
+    throw new Error('V4 generated migration or manifest is stale; run the generate command.');
+  }
   return { courses: compiled.length, lessons: compiled.reduce((sum, item) => sum + item.manifest.lesson_count, 0), exercises: compiled.reduce((sum, item) => sum + item.manifest.exercise_count, 0), migrationSha256: sha256(actualSql) };
 }
 
