@@ -24,7 +24,7 @@ import TecLanguageWordIntroduction from './TecLanguageWordIntroduction';
 import { getTecLanguageAchievements, tecEnglishService, tecLanguageDisplayName, tecLanguageLocale, tecLanguagePlacementCourseCode, type EnglishAnswerResult, type EnglishCourseMap, type EnglishLearningHome, type EnglishLessonSession, type EnglishLessonSummary, type EnglishSkillReview, type EnglishSkillReviewResult } from '../../services/tecEnglishService';
 import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
 import { getLanguageAudioAutoPlay, playLanguageAudio, stopLanguageAudio } from '../../lib/tecLanguageAudio';
-import type { TecLanguageLocale } from '../../lib/tecLanguage';
+import { isTecLanguageLocale, type TecLanguageLocale } from '../../lib/tecLanguage';
 import KoreanText from './KoreanText';
 
 type Screen = 'map' | 'intro' | 'lesson' | 'result' | 'review';
@@ -73,7 +73,7 @@ function readLanguagePreference(profileId?: string, institutionId?: string): Tec
   if (!profileId || !institutionId || typeof window === 'undefined') return null;
   try {
     const stored = window.localStorage.getItem(languagePreferenceKey(profileId, institutionId));
-    return stored === 'en-US' || stored === 'es-ES' || stored === 'ko-KR' ? stored : null;
+    return isTecLanguageLocale(stored) ? stored : null;
   } catch {
     return null;
   }
@@ -241,6 +241,11 @@ export default function EnglishLearningPage() {
     }
 
     const courseCode = tecLanguagePlacementCourseCode(selectedLanguage);
+    if (!courseCode) {
+      setPlacementFlow(createPlacementFlow(currentPlacementKey, null));
+      setPlacementSync({ scopeKey: currentPlacementKey, status: 'synced' });
+      return () => { active = false; };
+    }
     void (async () => {
       try {
         const persisted = await tecEnglishService.getPlacement(currentInstitutionId, courseCode);
@@ -490,10 +495,15 @@ export default function EnglishLearningPage() {
       setPlacementSync({ scopeKey: key, status: 'local' });
       return;
     }
+    const courseCode = tecLanguagePlacementCourseCode(selectedLanguage);
+    if (!courseCode) {
+      setPlacementSync({ scopeKey: key, status: 'local' });
+      return;
+    }
     try {
       const persisted = await tecEnglishService.savePlacement(
         currentInstitutionId,
-        tecLanguagePlacementCourseCode(selectedLanguage),
+        courseCode,
         attemptId,
         record,
       );

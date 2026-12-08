@@ -74,6 +74,9 @@ describe('tecEnglishService placement synchronization', () => {
     expect(tecLanguagePlacementCourseCode('en-US')).toBe('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER');
     expect(tecLanguagePlacementCourseCode('es-ES')).toBe('TEC_SPANISH_FOUNDATIONS_V2_BEGINNER');
     expect(tecLanguagePlacementCourseCode('ko-KR')).toBe('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER');
+    for (const locale of ['fr-FR', 'de-DE', 'it-IT', 'ja-JP', 'zh-CN'] as const) {
+      expect(tecLanguagePlacementCourseCode(locale)).toBeNull();
+    }
     rpc.mockResolvedValue({ data: { attemptId: '11111111-1111-4111-8111-111111111111', record: placementResult }, error: null });
 
     await expect(tecEnglishService.getPlacement('school-1', 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER'))

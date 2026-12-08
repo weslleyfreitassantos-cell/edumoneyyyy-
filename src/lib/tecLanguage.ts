@@ -1,4 +1,9 @@
-export type TecLanguageLocale = 'en-US' | 'es-ES' | 'ko-KR' | 'fr-FR' | 'de-DE' | 'it-IT' | 'ja-JP' | 'zh-CN';
+export const TEC_LANGUAGE_LOCALES = ['en-US', 'es-ES', 'ko-KR', 'fr-FR', 'de-DE', 'it-IT', 'ja-JP', 'zh-CN'] as const;
+export type TecLanguageLocale = typeof TEC_LANGUAGE_LOCALES[number];
+
+export function isTecLanguageLocale(value: string | null): value is TecLanguageLocale {
+  return value !== null && (TEC_LANGUAGE_LOCALES as readonly string[]).includes(value);
+}
 
 export function tecLanguageLocale(courseCode?: string, skillCode?: string): TecLanguageLocale {
   if (courseCode?.includes('FRENCH') || skillCode?.startsWith('fr_v1_')) return 'fr-FR';

@@ -236,11 +236,12 @@ export interface TecLanguagePlacement {
   record: PlacementRecord | null;
 }
 
-export function tecLanguagePlacementCourseCode(locale: TecLanguageLocale): typeof TEC_IDIOMAS_V4_COURSES[number] {
+export function tecLanguagePlacementCourseCode(locale: TecLanguageLocale): typeof TEC_IDIOMAS_V4_COURSES[number] | null {
   switch (locale) {
+    case 'en-US': return 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER';
     case 'es-ES': return 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER';
     case 'ko-KR': return 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER';
-    default: return 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER';
+    default: return null;
   }
 }
 
