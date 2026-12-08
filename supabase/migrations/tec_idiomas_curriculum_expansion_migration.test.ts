@@ -5,6 +5,10 @@ const migration = readFileSync(
   new URL('./20261208100000_tec_idiomas_curriculum_expansion_v1.sql', import.meta.url),
   'utf8',
 );
+const canonicalV3Seed = readFileSync(
+  new URL('./20261208090000_tec_idiomas_v3_canonical_seed.sql', import.meta.url),
+  'utf8',
+);
 const followup = readFileSync(
   new URL('./20261208110000_tec_idiomas_curriculum_expansion_v2.sql', import.meta.url),
   'utf8',
@@ -27,6 +31,27 @@ const depthBatch = readFileSync(
 );
 
 describe('Tec Idiomas curriculum expansion', () => {
+  it('versions the canonical V3 baseline before the additive expansion', () => {
+    const rowCount = (table: string, nextBlock: string) => {
+      const start = canonicalV3Seed.indexOf(`insert into _tec_lang_${table} values`);
+      const end = canonicalV3Seed.indexOf(nextBlock, start);
+      return canonicalV3Seed.slice(start, end).match(/^\('/gm)?.length ?? 0;
+    };
+    expect(rowCount('courses', 'create temporary table _tec_lang_units')).toBe(3);
+    expect(rowCount('units', 'create temporary table _tec_lang_lessons')).toBe(8);
+    expect(rowCount('lessons', 'create temporary table _tec_lang_exercises')).toBe(32);
+    expect(rowCount('exercises', 'do $$ begin')).toBe(224);
+    expect(canonicalV3Seed).toContain('insert into public.tec_english_courses');
+    expect(canonicalV3Seed).toContain('insert into public.tec_english_units');
+    expect(canonicalV3Seed).toContain('insert into public.tec_english_lessons');
+    expect(canonicalV3Seed).toContain('insert into public.tec_english_exercises');
+    expect(canonicalV3Seed).toContain('on conflict (course_code) do nothing');
+    expect(canonicalV3Seed).toContain('TEC_LANGUAGE_COURSE_CONFLICT');
+    expect(canonicalV3Seed).toContain('TEC_LANGUAGE_EXERCISE_CONFLICT');
+    expect(canonicalV3Seed).toContain("'PEDAGOGICAL_REVIEW_PENDING'");
+    expect(canonicalV3Seed).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
+  });
+
   it('adds original staged lessons across the six active V3/V4 course tracks', () => {
     const expectedByCourse = new Map([
       ['TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', 7],
