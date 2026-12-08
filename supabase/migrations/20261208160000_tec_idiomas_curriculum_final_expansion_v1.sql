@@ -397,6 +397,105 @@ returns boolean language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function private.tec_english_course_available(uuid,text,boolean) from public,anon,authenticated;
 
+-- The course map validates the complete curriculum once above. Its per-lesson
+-- readiness must not recompute the full course fingerprint for every lesson.
+create or replace function public.get_tec_language_course_map_v1(p_institution_id uuid,p_course_code text)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  v_student_id uuid:=private.tec_english_current_student_id(p_institution_id);
+  v_result jsonb;
+begin
+  if not private.tec_idiomas_v3_course_allowed(p_course_code)
+     or private.tec_english_test_mode()
+     or not private.tec_english_course_available(p_institution_id,p_course_code,false) then
+    raise exception 'TEC_ENGLISH_COURSE_NOT_AVAILABLE' using errcode='42501';
+  end if;
+
+  with lesson_rows as (
+    select lesson.id,lesson.unit_id,lesson.position,lesson.title,lesson.xp_reward,
+      unit.position as unit_position,progress.first_completed_at,active_session.id as active_session_id,
+      (select count(*)::integer from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id) as exercise_count,
+      case when p_course_code in (
+        'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1',
+        'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
+      ) then
+        lesson.content_version=course.content_version and unit.content_version=course.content_version
+        and lesson.publication_status in ('STAGING','PUBLISHED')
+        and unit.publication_status in ('STAGING','PUBLISHED')
+        and exists (select 1 from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id)
+        and not exists (
+          select 1 from public.tec_english_exercises exercise
+           where exercise.lesson_id=lesson.id
+             and (exercise.content_version<>course.content_version
+               or exercise.publication_status not in ('STAGING','PUBLISHED')
+               or exercise.skill_code is null or exercise.difficulty_level not between 1 and 5)
+        )
+      else private.tec_english_lesson_ready(lesson.id,false)
+      end as content_ready
+    from public.tec_english_lessons lesson
+    join public.tec_english_units unit on unit.id=lesson.unit_id
+    join public.tec_english_courses course on course.course_code=unit.course_code
+    left join public.tec_english_lesson_progress progress
+      on progress.institution_id=p_institution_id and progress.student_id=v_student_id and progress.lesson_id=lesson.id
+    left join lateral (
+      select session.id from public.tec_english_lesson_sessions session
+       where session.institution_id=p_institution_id and session.student_id=v_student_id
+         and session.lesson_id=lesson.id and session.status='IN_PROGRESS'
+       order by session.updated_at desc limit 1
+    ) active_session on true
+    where unit.course_code=p_course_code
+  ), numbered as (
+    select lesson_rows.*,row_number() over(order by unit_position,position) as course_position from lesson_rows
+  ), lesson_states as (
+    select current_lesson.*,
+      case when active_session_id is not null then 'IN_PROGRESS'
+           when first_completed_at is not null then 'COMPLETED'
+           when exists (select 1 from numbered previous where previous.course_position<current_lesson.course_position and previous.first_completed_at is null) then 'LOCKED'
+           when not content_ready then 'REVIEW_PENDING'
+           else 'AVAILABLE' end as lesson_status
+      from numbered current_lesson
+  ), unit_json as (
+    select unit.id,unit.position,unit.title,unit.description,
+      coalesce(jsonb_agg(jsonb_build_object(
+        'id',lesson.id,'position',lesson.position,'title',lesson.title,
+        'status',lesson.lesson_status,'exercise_count',lesson.exercise_count,
+        'xp_reward',lesson.xp_reward,'active_session_id',lesson.active_session_id,
+        'completed_at',lesson.first_completed_at,'course_code',p_course_code
+      ) order by lesson.position) filter(where lesson.id is not null),'[]'::jsonb) as lessons
+    from public.tec_english_units unit
+    left join lesson_states lesson on lesson.unit_id=unit.id
+    where unit.course_code=p_course_code
+    group by unit.id,unit.position,unit.title,unit.description
+  )
+  select jsonb_build_object(
+    'course',(select jsonb_build_object('code',course.course_code,'title',course.title,
+      'description',course.description,'version',course.content_version,
+      'publication_status',course.publication_status,'review_status',course.review_status)
+      from public.tec_english_courses course where course.course_code=p_course_code),
+    'units',coalesce((select jsonb_agg(jsonb_build_object('id',unit.id,'position',unit.position,
+      'title',unit.title,'description',unit.description,'lessons',unit.lessons) order by unit.position)
+      from unit_json unit),'[]'::jsonb),
+    'stats',(select jsonb_build_object('xp',coalesce(stats.xp,0),
+      'current_streak',coalesce(stats.current_streak,0),'longest_streak',coalesce(stats.longest_streak,0),
+      'last_study_date',stats.last_study_date)
+      from (select 1) seed left join public.tec_language_course_stats_v1 stats
+        on stats.institution_id=p_institution_id and stats.student_id=v_student_id and stats.course_code=p_course_code),
+    'completed_lessons',(select count(*)::integer from public.tec_english_lesson_progress progress
+      join public.tec_english_lessons lesson on lesson.id=progress.lesson_id
+      join public.tec_english_units unit on unit.id=lesson.unit_id
+      where progress.institution_id=p_institution_id and progress.student_id=v_student_id and unit.course_code=p_course_code),
+    'total_lessons',(select count(*)::integer from public.tec_english_lessons lesson
+      join public.tec_english_units unit on unit.id=lesson.unit_id where unit.course_code=p_course_code),
+    'continue_lesson_id',(select lesson.id from lesson_states lesson
+      where lesson.lesson_status in ('IN_PROGRESS','AVAILABLE')
+      order by case lesson.lesson_status when 'IN_PROGRESS' then 0 else 1 end,lesson.unit_position,lesson.position limit 1)
+  ) into v_result;
+  return v_result;
+end;
+$$;
+revoke all on function public.get_tec_language_course_map_v1(uuid,text) from public,anon;
+grant execute on function public.get_tec_language_course_map_v1(uuid,text) to authenticated,service_role;
+
 do $$ begin
   if (select count(*) from _idiomas_final_units)<>22 or (select count(*) from _idiomas_final_lessons)<>136 then raise exception 'TEC_IDIOMAS_FINAL_EXPANSION_COUNT_MISMATCH'; end if;
   if (select count(*) from public.tec_english_units where id in (select id from _idiomas_final_units))<>22

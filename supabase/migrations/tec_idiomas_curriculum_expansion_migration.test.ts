@@ -352,6 +352,10 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(finalExpansion).toContain('create or replace function private.tec_english_course_available');
     expect(finalExpansion).toContain('private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version)');
     expect(finalExpansion).toContain('full-catalog fingerprint and structural scans');
+    expect(finalExpansion).toContain('create or replace function public.get_tec_language_course_map_v1');
+    expect(finalExpansion).toContain('not private.tec_english_course_available(p_institution_id,p_course_code,false)');
+    expect(finalExpansion).toContain("lesson.publication_status in ('STAGING','PUBLISHED')");
+    expect(finalExpansion).toContain('else private.tec_english_lesson_ready(lesson.id,false)');
     expect(finalExpansion).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 
