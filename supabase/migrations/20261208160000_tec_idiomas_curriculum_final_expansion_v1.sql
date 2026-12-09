@@ -370,12 +370,12 @@ returns boolean language sql stable security definer set search_path='' as $$
          or (
            not p_test_mode and not course.is_test_fixture
            and course.publication_status='PUBLISHED'
-           and private.tec_idiomas_v8_course_version_allowed(course.course_code,course.content_version)
-           and private.tec_idiomas_v8_course_fingerprint_valid(course.course_code,course.content_version)
            and case when course.course_code in (
              'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION','TEC_SPANISH_FOUNDATIONS_V1','TEC_KOREAN_FOUNDATIONS_V1',
              'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
-           ) then private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version)
+           ) then private.tec_idiomas_v8_course_version_allowed(course.course_code,course.content_version)
+             and private.tec_idiomas_v8_course_fingerprint_valid(course.course_code,course.content_version)
+             and private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version)
            else private.tec_english_course_structure_valid_v2(course.course_code,course.content_version)
              and (not private.tec_idiomas_v3_course_allowed(course.course_code)
                or private.tec_idiomas_v3_course_content_eligible(course.course_code,course.content_version))
@@ -420,14 +420,14 @@ begin
         'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER','TEC_SPANISH_FOUNDATIONS_V2_BEGINNER','TEC_KOREAN_FOUNDATIONS_V2_BEGINNER'
       ) then
         lesson.content_version=course.content_version and unit.content_version=course.content_version
-        and lesson.publication_status in ('STAGING','PUBLISHED')
-        and unit.publication_status in ('STAGING','PUBLISHED')
+        and lesson.publication_status='PUBLISHED'
+        and unit.publication_status='PUBLISHED'
         and exists (select 1 from public.tec_english_exercises exercise where exercise.lesson_id=lesson.id)
         and not exists (
           select 1 from public.tec_english_exercises exercise
            where exercise.lesson_id=lesson.id
              and (exercise.content_version<>course.content_version
-               or exercise.publication_status not in ('STAGING','PUBLISHED')
+               or exercise.publication_status<>'PUBLISHED'
                or exercise.skill_code is null or exercise.difficulty_level not between 1 and 5)
         )
       else private.tec_english_lesson_ready(lesson.id,false)

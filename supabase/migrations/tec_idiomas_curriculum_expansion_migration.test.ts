@@ -354,7 +354,15 @@ describe('Tec Idiomas curriculum expansion', () => {
     expect(finalExpansion).toContain('full-catalog fingerprint and structural scans');
     expect(finalExpansion).toContain('create or replace function public.get_tec_language_course_map_v1');
     expect(finalExpansion).toContain('not private.tec_english_course_available(p_institution_id,p_course_code,false)');
-    expect(finalExpansion).toContain("lesson.publication_status in ('STAGING','PUBLISHED')");
+    const availability = finalExpansion.split('create or replace function private.tec_english_course_available(')[1]?.split('$$;')[0] ?? '';
+    const expandedGate = availability.split('and case when course.course_code in (')[1]?.split('else private.tec_english_course_structure_valid_v2')[0] ?? '';
+    expect(expandedGate).toContain('then private.tec_idiomas_v8_course_version_allowed');
+    expect(expandedGate).toContain('and private.tec_idiomas_v8_course_fingerprint_valid');
+    expect(availability.split('and case when course.course_code in (')[0]).not.toContain('tec_idiomas_v8_course_fingerprint_valid');
+    const map = finalExpansion.split('create or replace function public.get_tec_language_course_map_v1(')[1]?.split('$$;')[0] ?? '';
+    expect(map).toContain("lesson.publication_status='PUBLISHED'");
+    expect(map).toContain("unit.publication_status='PUBLISHED'");
+    expect(map).toContain("exercise.publication_status<>'PUBLISHED'");
     expect(finalExpansion).toContain('else private.tec_english_lesson_ready(lesson.id,false)');
     expect(finalExpansion).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
