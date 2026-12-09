@@ -11,6 +11,7 @@ import worker, {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const validWfrSource = [
@@ -63,6 +64,37 @@ const validWfrSource = [
 ].join('\n');
 
 describe('Worker script', () => {
+  it('preserves the production TecPlay resolver and forwards a managed host', async () => {
+    const match = vi.fn().mockResolvedValue(undefined);
+    const put = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('caches', { default: { match, put } });
+    const network = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ managed: true })))
+      .mockResolvedValueOnce(new Response('tecplay'));
+    vi.stubGlobal('fetch', network);
+    const assets = { fetch: vi.fn() };
+    const response = await worker.fetch(new Request('https://media.grupotec.dev.br/demo?q=1'), { ASSETS: assets });
+    expect(await response.text()).toBe('tecplay');
+    expect(network.mock.calls[0][0]).toBe('https://tecplayer.grupotec.dev.br/api/public/platform-host/resolve?hostname=media.grupotec.dev.br');
+    const forwarded = network.mock.calls[1][0] as Request;
+    expect(forwarded.url).toBe('https://tecplayer.grupotec.dev.br/demo?q=1');
+    expect(forwarded.headers.get('x-techplay-host')).toBe('media.grupotec.dev.br');
+    expect(forwarded.headers.get('x-forwarded-host')).toBe('media.grupotec.dev.br');
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(assets.fetch).not.toHaveBeenCalled();
+  });
+
+  it('falls back to school assets when TecPlay does not manage a host', async () => {
+    vi.stubGlobal('caches', { default: { match: vi.fn().mockResolvedValue(undefined), put: vi.fn() } });
+    const network = vi.fn().mockResolvedValue(new Response(JSON.stringify({ managed: false })));
+    vi.stubGlobal('fetch', network);
+    const assets = { fetch: vi.fn().mockResolvedValue(new Response('school')) };
+    const response = await worker.fetch(new Request('https://admin.grupotec.dev.br/'), { ASSETS: assets });
+    expect(await response.text()).toBe('school');
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(assets.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('delega hosts normais para o binding ASSETS', async () => {
     const expectedResponse = new Response('asset', { headers: { 'content-type': 'text/html' } });
     const assets = {

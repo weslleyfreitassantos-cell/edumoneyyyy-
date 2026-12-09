@@ -1063,11 +1063,26 @@ fi
 mkdir -p "${cli_workdir}/supabase/migrations"
 cp "${repo_root}/supabase/config.toml" "${cli_workdir}/supabase/config.toml"
 
-for version in "${remote_versions[@]}"; do
-  mapfile -t local_files < <(find "${repo_root}/supabase/migrations" -maxdepth 1 -type f -name "${version}_*.sql" -print)
-  [[ "${#local_files[@]}" -eq 1 ]] || abort "remote version has no unique local migration: ${version}"
-  cp "${local_files[0]}" "${cli_workdir}/supabase/migrations/"
-done
+# Resolve each exact ledger version without spawning find/cp hundreds of times
+# on Windows. Keep the same unique regular-file requirement and isolated copy.
+(
+  cd "${repo_root}/supabase/migrations" || abort "cannot enter migration source directory"
+  shopt -s nullglob
+  migration_files=()
+  for version in "${remote_versions[@]}"; do
+    local_files=()
+    for candidate in "${version}_"*.sql; do
+      if [[ -f "${candidate}" && ! -L "${candidate}" ]]; then
+        local_files+=("${candidate}")
+      fi
+    done
+    [[ "${#local_files[@]}" -eq 1 ]] || abort "remote version has no unique local migration: ${version}"
+    migration_files+=("${local_files[0]}")
+  done
+  for ((offset=0; offset<${#migration_files[@]}; offset+=64)); do
+    cp -- "${migration_files[@]:offset:64}" "${cli_workdir}/supabase/migrations/"
+  done
+)
 cp "${target_file}" "${cli_workdir}/supabase/migrations/"
 
 workdir_migration_count="$(find "${cli_workdir}/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"

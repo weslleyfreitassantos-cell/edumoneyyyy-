@@ -3,12 +3,16 @@ import { readFile } from 'node:fs/promises';
 
 import { courses as beginnerSource } from '../../content/languages/tec-idiomas-v4.mjs';
 import { courses as legacySource } from '../../content/languages/tec-idiomas-v3.mjs';
-import { buildManifest, compileCourses, validateCourses } from './tec-idiomas-v4.mjs';
+import { buildManifest, compileCourses, normalizeGeneratedText, validateCourses } from './tec-idiomas-v4.mjs';
 
 const compiled = compileCourses();
 const flatten = (courses) => courses.flatMap((course) => course.units.flatMap((unit) => unit.lessons));
 
 describe('Tec Idiomas V4 absolute beginner content', () => {
+  it('compares generated source files independent of checkout line endings', () => {
+    expect(normalizeGeneratedText('one\r\ntwo\rthree\n')).toBe('one\ntwo\nthree\n');
+  });
+
   it('adds 16 lessons to each language while preserving all legacy lesson identifiers', () => {
     expect(validateCourses(compiled)).toEqual([]);
     expect(compiled.map(({ course, manifest }) => [course.code, manifest.lesson_count])).toEqual([

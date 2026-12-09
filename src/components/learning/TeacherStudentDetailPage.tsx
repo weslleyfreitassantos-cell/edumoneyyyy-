@@ -9,6 +9,7 @@ import {
   useTeacherLearningStudentDetail,
   useTeacherLearningStudents,
   useTeacherLearningSubjects,
+  useTeacherTecLanguageProgress,
 } from '../../hooks/useLearningCenter';
 import { useTeacherStudentKnowledgeGraph } from '../../hooks/useAdaptiveLearning';
 
@@ -62,6 +63,7 @@ export default function TeacherStudentDetailPage() {
   const students = useTeacherLearningStudents(currentInstitutionId ?? undefined, classId || undefined, subjectId || undefined);
   const detail = useTeacherLearningStudentDetail(currentInstitutionId ?? undefined, studentId, classId || undefined, subjectId || undefined);
   const guidedAttempts = useTeacherGuidedLearningAttempts(currentInstitutionId ?? undefined, studentId, classId || undefined, subjectId || undefined);
+  const languageProgress = useTeacherTecLanguageProgress(currentInstitutionId ?? undefined, studentId, classId || undefined, subjectId || undefined);
   const knowledgeGraph = useTeacherStudentKnowledgeGraph(currentInstitutionId ?? undefined, studentId, classId || undefined, subjectId || undefined);
   const skills = knowledgeGraph.data ?? [];
   const evidencedSkills = useMemo(
@@ -160,6 +162,22 @@ export default function TeacherStudentDetailPage() {
             <h2 className="font-bold dark:text-white">Atividades recentes</h2>
             {guidedAttempts.isError ? <div role="alert" className="mt-3 text-sm text-amber-700 dark:text-amber-300"><p>Não foi possível consultar as tentativas do Estudo Guiado. As demais atividades continuam visíveis.</p><button type="button" onClick={() => void guidedAttempts.refetch()} className="mt-2 inline-flex items-center gap-2 font-semibold underline"><RotateCw className="h-4 w-4" />Tentar novamente</button></div> : null}
             {guidedAttempts.isLoading && !recentAttempts.length ? <p className="mt-4 text-sm text-slate-500">Carregando atividades...</p> : recentAttempts.length ? <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-700">{recentAttempts.map((attempt) => <div key={`${attempt.source}-${attempt.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 text-sm"><div className="min-w-0"><p className="font-semibold dark:text-white">{attempt.activity_title}</p><p className="mt-1 text-xs text-slate-500">{attempt.source === 'GUIDED' ? 'Estudo guiado' : 'Atividade'} · {new Date(attempt.completed_at).toLocaleDateString('pt-BR')}</p></div><span className="shrink-0 font-bold text-slate-700 dark:text-slate-200">{attempt.score}/{attempt.total_points}</span></div>)}</div> : <p className="mt-4 text-sm text-slate-500">Nenhuma tentativa concluída neste escopo ainda.</p>}
+          </section>
+
+          <section aria-label="Progresso em Tec Idiomas" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h2 className="font-bold dark:text-white">Tec Idiomas</h2><p className="mt-1 text-sm text-slate-500">Resumo de cursos, modalidades e vocabulário deste estudante.</p></div>
+              {!languageProgress.isLoading && !languageProgress.isError && languageProgress.data ? <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">{languageProgress.data.study_days_30} dia(s) com respostas nos últimos 30 dias</p> : null}
+            </div>
+            {languageProgress.isLoading ? <p className="mt-4 text-sm text-slate-500">Carregando progresso de idiomas...</p> : languageProgress.isError || !languageProgress.data ? (
+              <div role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300"><p>{languageProgress.error?.message.includes('LEARNING_TEACHER_SUBJECT_SCOPE_DENIED') ? 'Este estudante não está no seu escopo pedagógico.' : 'Não foi possível carregar o progresso de idiomas.'}</p>{!languageProgress.error?.message.includes('LEARNING_TEACHER_SUBJECT_SCOPE_DENIED') ? <button type="button" onClick={() => void languageProgress.refetch()} className="mt-2 font-semibold underline">Tentar novamente</button> : null}</div>
+            ) : (
+              <>
+                {languageProgress.data.courses.length ? <div className="mt-4 space-y-3">{languageProgress.data.courses.map((course) => <article key={course.course_code} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-semibold dark:text-white">{course.title}</h3><span className="text-xs text-slate-500">{course.completed_lessons}/{course.total_lessons} lições · {course.xp} XP · sequência {course.current_streak} dia(s)</span></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{course.units.map((unit) => <div key={unit.unit_id} className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800"><p className="font-medium dark:text-white">{unit.title}</p><p className="mt-1 text-xs text-slate-500">{unit.completed_lessons}/{unit.total_lessons} lições concluídas · {unit.average_score === null ? 'sem notas ainda' : `média ${unit.average_score}%`}</p></div>)}</div>{course.modalities.length ? <p className="mt-3 text-xs text-slate-500">Por exercício: {course.modalities.map((modality) => `${modality.type.toLowerCase().replaceAll('_', ' ')} ${modality.correct_attempts}/${modality.attempts}`).join(' · ')}</p> : null}</article>)}</div> : <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">Ainda não há progresso registrado em cursos de idiomas disponíveis.</p>}
+                {languageProgress.data.vocabulary.length ? <div className="mt-4"><h3 className="text-sm font-semibold dark:text-white">Vocabulário individual</h3><div className="mt-2 flex flex-wrap gap-2">{languageProgress.data.vocabulary.map((entry) => <span key={entry.locale} className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-950 dark:bg-blue-950/40 dark:text-blue-100">{entry.locale}: {entry.total_words} palavras · {entry.learned_words} aprendidas · {entry.due_words} para revisar</span>)}</div></div> : null}
+                <p className="mt-4 text-xs text-slate-500">{languageProgress.data.study_time_reason} Frequência considera dias com respostas registradas; modalidades refletem tipos de exercício, não reprodução de áudio ou avaliação de pronúncia.</p>
+              </>
+            )}
           </section>
         </main>
 

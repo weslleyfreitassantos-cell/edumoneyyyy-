@@ -1,0 +1,63 @@
+/* Stitch Tec Idiomas: scoped styling, inherited institutional brand. */
+.tec-idiomas {
+  --tec-cobalt: var(--brand-primary, #00288e);
+  --tec-mastery: #006a61;
+  --tec-xp: #9a4d00;
+}
+.tec-hero {
+  background: linear-gradient(135deg, var(--tec-cobalt), #172554);
+  box-shadow: 0 14px 30px -18px #0f172a80;
+}
+.tec-lesson-card, .tec-unit {
+  border-radius: 24px;
+  box-shadow: 0 8px 25px -18px #0f172a55;
+}
+.tec-progress { padding: 3px; }
+.tec-progress > div { min-height: 12px; background: linear-gradient(90deg, #059669, #34d399); }
+.tec-exercise h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); letter-spacing: -.025em; }
+.tec-action { background: var(--brand-primary, #00288e); color: var(--brand-primary-foreground, white); box-shadow: 0 4px 0 color-mix(in srgb, var(--brand-primary, #00288e), black 30%); }
+.tec-action:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
+.tec-choice { border-bottom-width: 3px; }
+.tec-hint-word { display: inline; text-decoration: underline dotted; text-underline-offset: .25em; text-decoration-thickness: 2px; text-decoration-color: currentColor; border-radius: .2em; font: inherit; color: inherit; cursor: pointer; }
+.tec-hint-word:hover, .tec-hint-word[aria-expanded=true] { background: #ccfbf1; color: #004d46; }
+.tec-hint-word:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.tec-hint-popover { display: block; position: relative; max-width: 24rem; margin: .8rem 0; padding: 1rem; border: 1px solid #cbd5e1; border-radius: 1rem; background: #fff; color: #0d1c2e; font-size: 1rem; line-height: 1.5; text-align: left; box-shadow: 0 12px 26px -10px #0f172a44; }
+.dark .tec-hint-popover { background: #122032; color: #e2ecff; border-color: #334155; }
+.dark .tec-hint-word:hover, .dark .tec-hint-word[aria-expanded=true] { background: #0f4f48; color: #b3fff3; }
+.tec-celebration { position: relative; overflow: hidden; }
+.tec-celebration > span:first-child { box-shadow: 0 0 0 10px #05966918, 0 0 0 22px #0596690b; }
+.tec-unit article[data-status=AVAILABLE] { border-left: 4px solid var(--tec-cobalt); }
+.tec-unit article[data-status=COMPLETED] { border-left: 4px solid #059669; }
+@media (prefers-reduced-motion: no-preference) {
+  .tec-celebration > span:first-child { animation: tec-earned .4s ease-out both; }
+  @keyframes tec-earned { from { transform: scale(.8); opacity: .65; } to { transform: scale(1); opacity: 1; } }
+}
+/* Interactive association cards and speaking challenge. */
+.tec-pair-card {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+  width:100%; min-height:4rem; padding:.8rem .9rem; border:2px solid #cbd5e1;
+  border-bottom-width:4px; border-radius:1rem; text-align:left; overflow-wrap:anywhere;
+  color:#172554; background:white; font-weight:750; transition:background .15s,border-color .15s,transform .15s;
+}
+.tec-pair-card:not(:disabled):hover { border-color:#60a5fa; }
+.tec-pair-card:not(:disabled):active { transform:translateY(2px); }
+.tec-pair-card:focus-visible { outline:3px solid #60a5fa; outline-offset:2px; }
+.tec-pair-card:disabled { cursor:default; }
+.tec-pair-card.tec-pair-selected { background:#dbeafe; border-color:#2563eb; color:#1e3a8a; }
+.tec-pair-card.tec-pair-linked { background:#eff6ff; border-color:#93c5fd; color:#1e40af; }
+.tec-pair-number { display:inline-grid; place-items:center; flex-shrink:0; height:1.5rem; min-width:1.5rem; border-radius:50%; background:#1d4ed8; color:white; font-size:.75rem; }
+.dark .tec-pair-card { background:#172437; color:#e2e8f0; border-color:#475569; }
+.dark .tec-pair-card.tec-pair-selected { background:#172f59; border-color:#93c5fd; color:#dbeafe; }
+.dark .tec-pair-card.tec-pair-linked { background:#142949; border-color:#60a5fa; color:#bfdbfe; }
+.tec-speech-panel { background:linear-gradient(145deg,#f0f9ff,#eef2ff); }
+.dark .tec-speech-panel { background:linear-gradient(145deg,#14243e,#172554); }
+.tec-mic-button { background:var(--brand-primary,#00288e); box-shadow:0 0 0 8px #60a5fa25,0 5px 0 #172554; }
+.tec-mic-active { background:#b91c1c; box-shadow:0 0 0 8px #ef444430; }
+@media (prefers-reduced-motion:no-preference) {
+  .tec-mic-active { animation:tec-listening 1.25s ease-in-out infinite; }
+  @keyframes tec-listening { 50% { box-shadow:0 0 0 17px #ef444418; } }
+}
+.tec-pair-card.tec-pair-correct { background:#dcfce7; color:#14532d; border-color:#22c55e; }
+.tec-pair-card.tec-pair-wrong { background:#fee2e2; color:#991b1b; border-color:#ef4444; }
+.dark .tec-pair-card.tec-pair-correct { background:#12472e; color:#bbf7d0; border-color:#4ade80; }
+.dark .tec-pair-card.tec-pair-wrong { background:#531c24; color:#fecaca; border-color:#f87171; }

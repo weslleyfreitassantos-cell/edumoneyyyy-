@@ -81,6 +81,87 @@ export interface EnglishLearningHome {
   stats: EnglishCourseMap['stats'];
 }
 
+export interface TecLanguageAchievement {
+  id: string;
+  title: string;
+  description: string;
+  achieved: boolean;
+  progress: number;
+  target: number;
+}
+
+export function getTecLanguageAchievements(progress: { completedLessons: number; xp: number; currentStreak: number; longestStreak: number }): TecLanguageAchievement[] {
+  const bounded = (value: number, target: number) => Math.min(target, Math.max(0, value));
+  return [
+    { id: 'first-lesson', title: 'Primeiro passo', description: 'Concluir uma lição', progress: bounded(progress.completedLessons, 1), target: 1, achieved: progress.completedLessons >= 1 },
+    { id: 'five-lessons', title: 'Ritmo de estudo', description: 'Concluir 5 lições', progress: bounded(progress.completedLessons, 5), target: 5, achieved: progress.completedLessons >= 5 },
+    { id: 'hundred-xp', title: '100 XP', description: 'Acumular 100 XP de aprendizagem', progress: bounded(progress.xp, 100), target: 100, achieved: progress.xp >= 100 },
+    { id: 'three-day-streak', title: 'Constância', description: 'Estudar por 3 dias seguidos', progress: bounded(progress.currentStreak, 3), target: 3, achieved: progress.currentStreak >= 3 },
+    { id: 'seven-day-record', title: 'Uma semana', description: 'Alcançar recorde de 7 dias de estudo', progress: bounded(progress.longestStreak, 7), target: 7, achieved: progress.longestStreak >= 7 },
+  ];
+}
+
+export type TecLanguageVocabularyStatus = 'NEW' | 'LEARNING' | 'FAMILIAR' | 'LEARNED' | 'NEEDS_REVIEW';
+export type TecLanguageVocabularyModality = 'READING' | 'LISTENING' | 'WRITTEN' | 'SPEAKING';
+
+export interface TecLanguageVocabularyEntry {
+  id: string;
+  locale: TecLanguageLocale;
+  word: string;
+  translation: string;
+  definition: string | null;
+  part_of_speech: string | null;
+  phonetic: string | null;
+  examples: Array<{ sentence?: string; translation?: string }>;
+  synonyms: string[];
+  variants: string[];
+  grammatical_gender: string | null;
+  plural: string | null;
+  difficulty_level: number | null;
+  cefr_level: string | null;
+  status: TecLanguageVocabularyStatus;
+  exposures: number;
+  correct_count: number;
+  incorrect_count: number;
+  correct_streak: number;
+  interval_days: number;
+  ease_factor: number;
+  mastery_score: number;
+  next_review_at: string;
+  last_reviewed_at: string | null;
+  modality_stats: Record<string, number>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SaveTecLanguageVocabularyInput {
+  locale: TecLanguageLocale;
+  word: string;
+  translation: string;
+  definition?: string;
+  part_of_speech?: string;
+  phonetic?: string;
+  examples?: Array<{ sentence: string; translation?: string }>;
+  synonyms?: string[];
+  variants?: string[];
+  grammatical_gender?: string;
+  plural?: string;
+  difficulty_level?: number;
+  cefr_level?: string;
+}
+
+export type TecLanguageLessonWord = Pick<TecLanguageVocabularyEntry, 'id' | 'locale' | 'word' | 'translation' | 'definition' | 'part_of_speech' | 'phonetic' | 'examples'>;
+
+export interface TecLanguageVocabularyReviewEvent {
+  id: string;
+  word: string;
+  translation: string;
+  quality: number;
+  modality: TecLanguageVocabularyModality;
+  used_hint: boolean;
+  created_at: string;
+}
+
 export interface EnglishSkillReview {
   skill_code: string;
   label: string;
@@ -155,11 +236,12 @@ export interface TecLanguagePlacement {
   record: PlacementRecord | null;
 }
 
-export function tecLanguagePlacementCourseCode(locale: TecLanguageLocale): typeof TEC_IDIOMAS_V4_COURSES[number] {
+export function tecLanguagePlacementCourseCode(locale: TecLanguageLocale): typeof TEC_IDIOMAS_V4_COURSES[number] | null {
   switch (locale) {
+    case 'en-US': return 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER';
     case 'es-ES': return 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER';
     case 'ko-KR': return 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER';
-    default: return 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER';
+    default: return null;
   }
 }
 
@@ -558,6 +640,65 @@ export const tecEnglishService = {
   async getLearningHome(institutionId: string): Promise<EnglishLearningHome> {
     const { data, error } = await supabase.rpc('get_tec_english_learning_home_v2', { p_institution_id: institutionId });
     return unwrap(data as EnglishLearningHome | null, error, 'Não foi possível carregar seu resumo de aprendizagem.');
+  },
+
+  async getVocabulary(institutionId: string, locale: TecLanguageLocale, limit = 50, offset = 0): Promise<TecLanguageVocabularyEntry[]> {
+    const { data, error } = await supabase.rpc('get_tec_language_vocabulary_v1', {
+      p_institution_id: institutionId, p_locale: locale, p_status: null, p_limit: limit, p_offset: offset,
+    });
+    return unwrap(data as TecLanguageVocabularyEntry[] | null, error, 'Não foi possível carregar seu vocabulário.');
+  },
+
+  async prepareLessonVocabulary(institutionId: string, sessionId: string): Promise<TecLanguageLessonWord[]> {
+    const { data, error } = await supabase.rpc('prepare_tec_language_lesson_vocabulary_v1', {
+      p_institution_id: institutionId, p_session_id: sessionId,
+    });
+    return unwrap(data as TecLanguageLessonWord[] | null, error, 'Não foi possível preparar as palavras desta etapa.');
+  },
+
+  async getVocabularyReviewHistory(institutionId: string, locale: TecLanguageLocale, limit = 20): Promise<TecLanguageVocabularyReviewEvent[]> {
+    const { data, error } = await supabase.rpc('get_tec_language_vocabulary_history_v1', {
+      p_institution_id: institutionId, p_locale: locale, p_limit: limit,
+    });
+    return unwrap(data as TecLanguageVocabularyReviewEvent[] | null, error, 'Não foi possível carregar o histórico de revisões.');
+  },
+
+  async saveVocabulary(institutionId: string, entry: SaveTecLanguageVocabularyInput): Promise<TecLanguageVocabularyEntry> {
+    const { data, error } = await supabase.rpc('save_tec_language_vocabulary_v1', {
+      p_institution_id: institutionId,
+      p_locale: entry.locale,
+      p_word: entry.word,
+      p_translation: entry.translation,
+      p_definition: entry.definition ?? null,
+      p_part_of_speech: entry.part_of_speech ?? null,
+      p_phonetic: entry.phonetic ?? null,
+      p_examples: entry.examples ?? [],
+      p_synonyms: entry.synonyms ?? [],
+      p_variants: entry.variants ?? [],
+      p_grammatical_gender: entry.grammatical_gender ?? null,
+      p_plural: entry.plural ?? null,
+      p_difficulty_level: entry.difficulty_level ?? null,
+      p_cefr_level: entry.cefr_level ?? null,
+    });
+    return unwrap(data as TecLanguageVocabularyEntry | null, error, 'Não foi possível salvar esta palavra.');
+  },
+
+  async reviewVocabulary(institutionId: string, vocabularyId: string, quality: number, modality: TecLanguageVocabularyModality, usedHint = false): Promise<TecLanguageVocabularyEntry> {
+    const { data, error } = await supabase.rpc('record_tec_language_vocabulary_review_v1', {
+      p_institution_id: institutionId,
+      p_vocabulary_id: vocabularyId,
+      p_quality: quality,
+      p_modality: modality,
+      p_used_hint: usedHint,
+    });
+    return unwrap(data as TecLanguageVocabularyEntry | null, error, 'Não foi possível registrar esta revisão.');
+  },
+
+  async deleteVocabulary(institutionId: string, vocabularyId: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc('delete_tec_language_vocabulary_v1', {
+      p_institution_id: institutionId, p_vocabulary_id: vocabularyId,
+    });
+    return unwrap(data as boolean | null, error, 'Não foi possível excluir esta palavra.');
   },
 
   async getSkillReviewQueue(institutionId: string): Promise<EnglishMasterySkill[]> {

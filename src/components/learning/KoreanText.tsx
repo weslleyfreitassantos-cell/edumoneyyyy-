@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { koreanRomanizationParts } from '../../lib/koreanRomanization';
 
 interface KoreanTextProps {
+  key?: string | number;
   text: string;
   enabled: boolean;
 }

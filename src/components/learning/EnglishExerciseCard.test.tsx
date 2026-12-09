@@ -1,13 +1,43 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import EnglishExerciseCard from './EnglishExerciseCard';
 import type { EnglishExercise } from '../../services/tecEnglishService';
+import { configureLanguageAudioProvider } from '../../lib/tecLanguageAudio';
 
-afterEach(cleanup);
+const originalSpeechSynthesis = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem('tec-escola:tec-idiomas:audio-auto-play:v1');
+  vi.unstubAllGlobals();
+  if (originalSpeechSynthesis) Object.defineProperty(window, 'speechSynthesis', originalSpeechSynthesis);
+  else Reflect.deleteProperty(window, 'speechSynthesis');
+});
 
 describe('EnglishExerciseCard', () => {
+  it('opens a contextual word hint without submitting, and hides answer-related hints', () => {
+    const onSubmit = vi.fn();
+    const vocabulary = [
+      { id: 'w1', locale: 'en-US' as const, word: 'boarding pass', translation: 'cartão de embarque', definition: null, part_of_speech: 'substantivo', phonetic: null, examples: [] },
+      { id: 'w2', locale: 'en-US' as const, word: 'gate', translation: 'portão', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+    ];
+    const exercise: EnglishExercise = {
+      id: 'hint', position: 1, type: 'MULTIPLE_CHOICE', instruction: 'Leia e escolha.',
+      prompt: 'Show your boarding pass at the gate.', options: ['portão', 'balcão'], word_bank: [], left_items: [], right_items: [], audio_text: null,
+    };
+    const view = render(<EnglishExerciseCard exercise={exercise} vocabulary={vocabulary} resetToken={0} onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'boarding pass: ver significado' }));
+    expect(screen.getByText('cartão de embarque')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'gate: ver significado' })).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar significado' }));
+    expect(screen.queryByText('cartão de embarque')).toBeNull();
+    view.rerender(<EnglishExerciseCard exercise={{ ...exercise, type: 'TRANSLATION' }} vocabulary={vocabulary} resetToken={1} onSubmit={onSubmit} />);
+    expect(screen.queryByRole('button', { name: 'boarding pass: ver significado' })).toBeNull();
+  });
+
   it('does not reveal the expected response in the pre-answer conversation context', () => {
     const expected = 'A single ticket to Oxford, please.';
     const exercise: EnglishExercise = {
@@ -21,6 +51,28 @@ describe('EnglishExerciseCard', () => {
     const context = screen.getByRole('region', { name: 'Contexto da conversa' });
     expect(context.textContent).not.toContain(expected);
     expect(screen.getAllByRole('button').some((button) => button.textContent?.includes(expected))).toBe(true);
+  });
+
+  it('plays dialogue turns sequentially and uses the saved locale voice preference', async () => {
+    window.localStorage.setItem('tec-escola:tec-idiomas:audio-voice:v1:en-us', 'voice-en');
+    const requests: Array<{ text: string; locale: string; voiceId?: string }> = [];
+    const restore = configureLanguageAudioProvider({
+      play: (request) => { requests.push(request); queueMicrotask(() => request.onEnd?.()); return true; },
+      stop: () => undefined,
+    });
+    const exercise: EnglishExercise = {
+      id: 'dialogue-sequence', position: 1, type: 'MULTIPLE_CHOICE', instruction: 'Leia a conversa. Dígalo en inglés.',
+      prompt: 'Qual resposta está correta?', options: ['Good morning', 'Good night'], word_bank: [], left_items: [], right_items: [], audio_text: null,
+      dialogue_context: [{ speaker: 'A', text: 'Good morning.' }, { speaker: 'B', text: 'How are you?' }],
+    };
+    render(<EnglishExerciseCard exercise={exercise} resetToken={0} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir diálogo' }));
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests.map(({ text }) => text)).toEqual(['Good morning.', 'How are you?']);
+    expect(requests.every(({ locale, voiceId }) => locale === 'en-US' && voiceId === 'voice-en')).toBe(true);
+    expect(await screen.findByText('Diálogo concluído.')).toBeTruthy();
+    restore();
   });
 
   it('shuffles options stably for the attempt and submits the selected answer text', () => {
@@ -84,8 +136,10 @@ describe('EnglishExerciseCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
     expect(screen.getByRole('alert').textContent).toContain('Associe todos os pares');
-    fireEvent.change(screen.getByLabelText('Significado para Hello'), { target: { value: 'Olá' } });
-    fireEvent.change(screen.getByLabelText('Significado para Goodbye'), { target: { value: 'Tchau' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Significado: Olá' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Palavra: Hello' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Significado: Tchau' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Palavra: Goodbye' }));
     fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
 
     expect(onSubmit).toHaveBeenCalledWith({ pairs: { Hello: 'Olá', Goodbye: 'Tchau' } });
@@ -99,6 +153,58 @@ describe('EnglishExerciseCard', () => {
     render(<EnglishExerciseCard exercise={exercise} courseCode="TEC_SPANISH_FOUNDATIONS_V1" resetToken={0} onSubmit={vi.fn()} />);
 
     expect(screen.getByLabelText('Sua frase em espanhol')).toBeTruthy();
+  });
+
+  it('plays exercise audio in the course locale and lets the learner stop it', () => {
+    class MockUtterance {
+      lang = '';
+      rate = 1;
+      voice = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+
+      constructor(readonly text: string) {}
+    }
+    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [{ lang: 'es-ES', name: 'Voz espanhola', voiceURI: 'es-voice' }] as SpeechSynthesisVoice[] };
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis });
+    const exercise: EnglishExercise = {
+      id: 'audio-spanish', position: 1, type: 'LISTENING', instruction: 'Ouça e responda.', prompt: 'O que você ouviu?',
+      options: [], word_bank: [], left_items: [], right_items: [], audio_text: 'Buenos días.',
+    };
+    render(<EnglishExerciseCard exercise={exercise} courseCode="TEC_SPANISH_FOUNDATIONS_V1" resetToken={0} onSubmit={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Voz do áudio'), { target: { value: 'es-voice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir novamente' }));
+    expect(synthesis.speak).toHaveBeenCalledOnce();
+    expect(synthesis.speak.mock.calls[0][0].lang).toBe('es-ES');
+    expect(synthesis.speak.mock.calls[0][0].voice.voiceURI).toBe('es-voice');
+    fireEvent.click(screen.getByRole('button', { name: 'Parar áudio' }));
+    expect(synthesis.cancel).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Parar áudio' })).toBeNull();
+  });
+
+  it('keeps autoplay opt-in and starts speech only after the learner enables it', async () => {
+    class MockUtterance {
+      lang = '';
+      rate = 1;
+      voice = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor(readonly text: string) {}
+    }
+    const synthesis = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [] };
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis });
+    const exercise: EnglishExercise = {
+      id: 'auto-audio', position: 1, type: 'LISTENING', instruction: 'Ouça.', prompt: 'O que você ouviu?',
+      options: [], word_bank: [], left_items: [], right_items: [], audio_text: 'Good morning.',
+    };
+    render(<EnglishExerciseCard exercise={exercise} resetToken={0} onSubmit={vi.fn()} />);
+    expect(synthesis.speak).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Reproduzir automaticamente'));
+    await waitFor(() => expect(synthesis.speak).toHaveBeenCalledOnce());
+    expect(window.localStorage.getItem('tec-escola:tec-idiomas:audio-auto-play:v1')).toBe('true');
   });
 
   it.each(['MULTIPLE_CHOICE', 'FILL_BLANK', 'WORD_ORDER', 'MATCHING', 'TRANSLATION', 'LISTENING', 'SPEAKING'] as const)(
@@ -127,7 +233,8 @@ describe('EnglishExerciseCard', () => {
         return;
       }
       if (type === 'MATCHING') {
-        fireEvent.change(screen.getByLabelText('Significado para 안녕하세요 (annyeonghaseyo)'), { target: { value: 'Olá' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Significado: Olá' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Palavra: 안녕하세요' }));
         fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
         expect(onSubmit).toHaveBeenCalledWith({ pairs: { 안녕하세요: 'Olá' } });
         return;

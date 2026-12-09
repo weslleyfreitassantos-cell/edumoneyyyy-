@@ -269,9 +269,9 @@ localDescribe('Tec Idiomas direct student access and isolation', () => {
   it('serves technically published courses without pedagogical approval to operational institutions by default', async () => {
     const adminActor = required(platformAdmin, 'platform admin actor');
     const courses = [
-      { code: 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', units: 4, lessons: 16, exercises: 112 },
-      { code: 'TEC_SPANISH_FOUNDATIONS_V1', units: 2, lessons: 8, exercises: 56 },
-      { code: 'TEC_KOREAN_FOUNDATIONS_V1', units: 2, lessons: 8, exercises: 56 },
+      { code: 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', units: 21, lessons: 84, exercises: 588 },
+      { code: 'TEC_SPANISH_FOUNDATIONS_V1', units: 19, lessons: 74, exercises: 518 },
+      { code: 'TEC_KOREAN_FOUNDATIONS_V1', units: 19, lessons: 74, exercises: 518 },
     ];
     const anonymous = createClient(url!, anonKey!, { auth: { autoRefreshToken: false, persistSession: false } });
     const anonymousMap = await anonymous.rpc('get_tec_language_course_map_v1', { p_institution_id: institutionA, p_course_code: courses[0].code });
@@ -465,9 +465,9 @@ localDescribe('Tec Idiomas direct student access and isolation', () => {
 
   it('routes new students to each beginner course and preserves the existing legacy path', async () => {
     const courses = [
-      { beginner: 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', legacy: 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', lessons: 16 },
-      { beginner: 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', legacy: 'TEC_SPANISH_FOUNDATIONS_V1', lessons: 16 },
-      { beginner: 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER', legacy: 'TEC_KOREAN_FOUNDATIONS_V1', lessons: 16 },
+      { beginner: 'TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER', legacy: 'TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION', lessons: 84 },
+      { beginner: 'TEC_SPANISH_FOUNDATIONS_V2_BEGINNER', legacy: 'TEC_SPANISH_FOUNDATIONS_V1', lessons: 82 },
+      { beginner: 'TEC_KOREAN_FOUNDATIONS_V2_BEGINNER', legacy: 'TEC_KOREAN_FOUNDATIONS_V1', lessons: 82 },
     ];
 
     for (const course of courses) {

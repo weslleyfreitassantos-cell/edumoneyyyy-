@@ -200,7 +200,8 @@ async function answerInUi(page: Page, exercise: ExerciseRow): Promise<void> {
     for (const token of exercise.accepted_answers[0].split(' ')) await availableWords.getByRole('button', { name: token, exact: true }).click();
   } else if (exercise.exercise_type === 'MATCHING') {
     for (const [left, right] of Object.entries(exercise.answer_key.pairs as Record<string, string>)) {
-      await page.getByLabel(`Significado para ${left}`).selectOption(right);
+      await page.getByRole('button', { name: 'Significado: ' + right, exact: true }).click();
+      await page.getByRole('button', { name: 'Palavra: ' + left, exact: true }).click();
     }
   } else {
     const label = exercise.exercise_type === 'LISTENING' ? 'O que você ouviu?' : exercise.exercise_type === 'SPEAKING' ? 'Sua frase em inglês' : 'Sua tradução';
