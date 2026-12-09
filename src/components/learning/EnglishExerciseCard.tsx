@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Mic, Square, Volume2, X } from 'lucide-react';
+import { Mic, Square, Volume2, X, Check, Link2 } from 'lucide-react';
 
 import { tecLanguageLocale, tecLanguageName } from '../../lib/tecLanguage';
-import { koreanRomanizedText } from '../../lib/koreanRomanization';
 import { seededExerciseOrder } from '../../lib/tecEnglishExerciseOrder';
 import { getLanguageAudioAutoPlay, getLanguageAudioRate, getLanguageAudioVoice, getLanguageAudioVoices, playLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioRate, setLanguageAudioVoice, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import { getLanguageSpeechRecognition, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
@@ -28,6 +27,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   const [typedAnswer, setTypedAnswer] = useState('');
   const [selectedWords, setSelectedWords] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Record<string, string>>({});
+  const [selectedPairWord, setSelectedPairWord] = useState<string | null>(null);
   const [rate, setRate] = useState(() => getLanguageAudioRate(languageLocale));
   const [autoPlay, setAutoPlay] = useState(getLanguageAudioAutoPlay);
   const [availableVoices, setAvailableVoices] = useState(() => getLanguageAudioVoices(languageLocale));
@@ -48,6 +48,8 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     [attemptSeed, exercise.id, exercise.word_bank.length],
   );
 
+  const leftOrder = useMemo(() => seededExerciseOrder(exercise.left_items.length, attemptSeed + ':' + exercise.id + ':left'), [attemptSeed, exercise.id, exercise.left_items.length]);
+  const rightOrder = useMemo(() => seededExerciseOrder(exercise.right_items.length, attemptSeed + ':' + exercise.id + ':right'), [attemptSeed, exercise.id, exercise.right_items.length]);
   const speechRecognition = useMemo(getLanguageSpeechRecognition, []);
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     setTypedAnswer('');
     setSelectedWords([]);
     setPairs({});
+    setSelectedPairWord(null);
     setLocalError('');
     setSpeechMessage('');
     setAudioPlaying(false);
@@ -190,10 +193,13 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       setSpeechMessage('O reconhecimento de voz não está disponível neste navegador. Digite a frase para continuar.');
       return;
     }
+    if (recognitionRef.current) return;
+    stopAudio();
     const recognition = new speechRecognition();
     recognitionRef.current = recognition;
     recognition.lang = languageLocale;
     recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
       const transcript = event.results[0]?.[0]?.transcript;
       if (transcript) {
         setTypedAnswer(transcript);
@@ -201,12 +207,14 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       }
     };
     recognition.onerror = () => {
-      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setRecognizing(false);
       setSpeechMessage('Não foi possível usar o microfone. Digite sua resposta para continuar.');
     };
     recognition.onend = () => {
-      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setRecognizing(false);
     };
     setRecognizing(true);
@@ -348,28 +356,63 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       ) : null}
 
       {exercise.type === 'MATCHING' ? (
-        <div className="space-y-3">
-          {exercise.left_items.map((left) => (
-            <label key={left} className="grid items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] dark:border-slate-700 dark:bg-slate-900">
-              <span className="font-bold text-slate-900 dark:text-white"><KoreanText text={left} enabled={showKoreanRomanization} /></span>
-              <select aria-label={`Significado para ${showKoreanRomanization ? koreanRomanizedText(left) : left}`} value={pairs[left] ?? ''} disabled={disabled} onChange={(event) => setPairs((current) => ({ ...current, [left]: event.target.value }))} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                <option value="">Escolha o significado</option>
-                {exercise.right_items.map((right) => <option key={right} value={right}>{showKoreanRomanization ? koreanRomanizedText(right) : right}</option>)}
-              </select>
-            </label>
-          ))}
-        </div>
+        <section aria-label="Jogo de pares" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Toque na palavra e depois no significado correspondente.</p>
+            <span role="status" className="rounded-full bg-sky-50 px-3 py-1 text-sm font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-100">{Object.keys(pairs).length}/{exercise.left_items.length} pares selecionados</span>
+          </div>
+          <div className="grid grid-cols-2 items-start gap-3 sm:gap-5">
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Palavras</p>
+              {leftOrder.map((index) => {
+                const word = exercise.left_items[index];
+                const paired = Object.prototype.hasOwnProperty.call(pairs, word);
+                const selected = selectedPairWord === word;
+                return <button key={index} type="button" disabled={disabled} aria-pressed={selected} aria-label={'Palavra: ' + word} data-paired={paired} className={'tec-pair-card ' + (selected ? 'tec-pair-selected' : paired ? 'tec-pair-linked' : '')} onClick={() => { setLocalError(''); setSelectedPairWord((current) => current === word ? null : word); }}>
+                  <KoreanText text={word} enabled={showKoreanRomanization} />
+                  {paired ? <span className="tec-pair-number" aria-label={'Par ' + (index + 1)}>{index + 1}</span> : null}
+                </button>;
+              })}
+            </div>
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Significados</p>
+              {rightOrder.map((index) => {
+                const meaning = exercise.right_items[index];
+                const linkedWord = Object.keys(pairs).find((word) => pairs[word] === meaning);
+                return <button key={index} type="button" disabled={disabled || selectedPairWord === null} aria-label={'Significado: ' + meaning} data-paired={linkedWord !== undefined} className={'tec-pair-card ' + (linkedWord !== undefined ? 'tec-pair-linked' : '')} onClick={() => {
+                  if (selectedPairWord === null) return;
+                  setPairs((current) => {
+                    const next = Object.fromEntries(Object.entries(current).filter(([word, value]) => word !== selectedPairWord && value !== meaning));
+                    return { ...next, [selectedPairWord]: meaning };
+                  });
+                  setSelectedPairWord(null);
+                  setLocalError('');
+                }}>
+                  <KoreanText text={meaning} enabled={showKoreanRomanization} />
+                  {linkedWord !== undefined ? <span className="tec-pair-number" aria-label={'Par ' + (exercise.left_items.indexOf(linkedWord) + 1)}>{exercise.left_items.indexOf(linkedWord) + 1}</span> : null}
+                </button>;
+              })}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><Link2 className="h-4 w-4" aria-hidden="true" />Os números mostram os pares escolhidos. Confira no final.</p>
+            <button type="button" disabled={disabled || Object.keys(pairs).length === 0} onClick={() => { setPairs({}); setSelectedPairWord(null); }} className="min-h-10 rounded-xl border border-slate-300 px-3 text-sm font-bold disabled:opacity-50 dark:border-slate-700">Refazer pares</button>
+          </div>
+        </section>
       ) : null}
 
       {showTextInput ? (
         <div className="space-y-3">
           {exercise.type === 'SPEAKING' ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled={disabled || recognizing || !speechRecognition} onClick={useMicrophone} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-sky-700 px-4 py-2 font-bold text-sky-800 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400 dark:text-sky-200 dark:hover:bg-sky-950/40">
-                <Mic className="h-4 w-4" aria-hidden="true" /> {recognizing ? 'Ouvindo…' : 'Tentar falar'}
+            <section aria-label="Desafio de fala" className="tec-speech-panel space-y-4 rounded-3xl border border-sky-200 p-6 text-center dark:border-sky-900">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-200">Pratique em voz alta</p>
+              <button type="button" disabled={disabled || !speechRecognition} onClick={recognizing ? () => recognitionRef.current?.stop() : useMicrophone} className={'tec-mic-button mx-auto flex h-24 w-24 items-center justify-center rounded-full text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-50 ' + (recognizing ? 'tec-mic-active' : '')} aria-label={recognizing ? 'Parar microfone' : 'Tentar falar'}>
+                {recognizing ? <Square className="h-8 w-8" aria-hidden="true" /> : <Mic className="h-10 w-10" aria-hidden="true" />}
               </button>
-              <span className="text-sm text-slate-600 dark:text-slate-300">{speechRecognition ? 'A escola não armazena gravações. Digitar também funciona.' : 'Seu navegador não oferece reconhecimento de voz. Digite a frase para continuar.'}</span>
-            </div>
+              <p className="font-extrabold text-slate-900 dark:text-white">{recognizing ? 'Ouvindo sua voz…' : 'Toque para falar'}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{speechRecognition ? 'A escola não armazena gravações. Digitar também funciona.' : 'Seu navegador não oferece reconhecimento de voz. Digite a frase para continuar.'}</p>
+              {typedAnswer.trim() ? <p className="flex items-center justify-center gap-2 rounded-xl bg-white/80 p-3 text-sm font-bold text-sky-900 dark:bg-slate-900 dark:text-sky-100"><Check className="h-4 w-4" aria-hidden="true" />Resposta pronta para conferência</p> : null}
+            </section>
           ) : null}
           <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
             {exercise.type === 'SPEAKING' ? `Sua frase em ${languageName}` : exercise.type === 'LISTENING' ? 'O que você ouviu?' : 'Sua tradução'}
@@ -381,7 +424,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       {speechMessage ? <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{speechMessage}</p> : null}
       {localError ? <p role="alert" className="text-sm font-semibold text-rose-700 dark:text-rose-300">{localError}</p> : null}
 
-      <button type="submit" disabled={disabled} className="tec-action min-h-12 w-full rounded-xl bg-[#075ec8] px-5 py-3 font-extrabold text-white shadow-sm transition hover:bg-[#064ea6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:w-auto">
+      <button type="submit" disabled={disabled || recognizing} className="tec-action min-h-12 w-full rounded-xl bg-[#075ec8] px-5 py-3 font-extrabold text-white shadow-sm transition hover:bg-[#064ea6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:w-auto">
         Conferir resposta
       </button>
     </form>

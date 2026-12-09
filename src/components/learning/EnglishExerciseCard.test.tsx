@@ -136,8 +136,10 @@ describe('EnglishExerciseCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
     expect(screen.getByRole('alert').textContent).toContain('Associe todos os pares');
-    fireEvent.change(screen.getByLabelText('Significado para Hello'), { target: { value: 'Olá' } });
-    fireEvent.change(screen.getByLabelText('Significado para Goodbye'), { target: { value: 'Tchau' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Palavra: Hello' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Significado: Olá' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Palavra: Goodbye' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Significado: Tchau' }));
     fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
 
     expect(onSubmit).toHaveBeenCalledWith({ pairs: { Hello: 'Olá', Goodbye: 'Tchau' } });
@@ -231,7 +233,8 @@ describe('EnglishExerciseCard', () => {
         return;
       }
       if (type === 'MATCHING') {
-        fireEvent.change(screen.getByLabelText('Significado para 안녕하세요 (annyeonghaseyo)'), { target: { value: 'Olá' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Palavra: 안녕하세요' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Significado: Olá' }));
         fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
         expect(onSubmit).toHaveBeenCalledWith({ pairs: { 안녕하세요: 'Olá' } });
         return;

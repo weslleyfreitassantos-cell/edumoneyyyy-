@@ -1,3 +1,4 @@
+import TecLanguagePracticeRound from './TecLanguagePracticeRound';
 import './tec-idiomas-stitch.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, Clock3, Flame, LockKeyhole, Play, RotateCcw, Settings2, Sparkles, Trophy } from 'lucide-react';
@@ -834,6 +835,7 @@ export default function EnglishLearningPage() {
           {lessonVocabularyStatus === 'loading' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 p-4 text-sm font-semibold text-sky-900 dark:bg-sky-950/40 dark:text-sky-100"><span role="status">Preparando as palavras desta etapa…</span><button type="button" onClick={() => setScreen('lesson')} className="min-h-10 rounded-lg border border-sky-800/30 px-3 font-bold">Pular apresentação e iniciar</button></div> : null}
           {lessonVocabularyStatus === 'error' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span>Não foi possível carregar a apresentação de palavras. Você ainda pode iniciar os desafios.</span><button type="button" onClick={() => setLessonVocabularyRetry((value) => value + 1)} className="min-h-10 rounded-lg border border-amber-800/30 px-3 font-bold">Tentar novamente</button></div> : null}
           {lessonVocabularyStatus === 'ready' && lessonVocabulary.length > 0 ? <TecLanguageWordIntroduction words={lessonVocabulary} onSelfAssessment={assessLessonVocabulary} onComplete={() => setLessonVocabularyIntroduced(true)} /> : null}
+          {lessonVocabularyIntroduced && lessonVocabularyStatus === 'ready' && vocabularyScope === currentInstitutionId + ':' + session.session_id && lessonVocabulary.length > 0 ? <TecLanguagePracticeRound key={session.session_id} words={lessonVocabulary} seed={session.session_id} /> : null}
           {lessonVocabularyStatus === 'ready' && lessonVocabulary.length === 0 ? <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Esta etapa não tem uma lista de vocabulário aprovada separadamente. Os desafios continuam disponíveis.</p> : null}
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
             <span className="rounded-full bg-sky-50 px-3 py-2 dark:bg-sky-950/50">{session.total_exercises} desafios curtos</span>
