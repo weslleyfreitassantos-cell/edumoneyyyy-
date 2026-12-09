@@ -8,6 +8,7 @@ import KoreanText from './KoreanText';
 
 export default function TecLanguagePracticeRound({ words, seed, mode = 'both', onComplete }: {
   words: TecLanguageLessonWord[];
+  key?: string | number;
   seed: string;
   mode?: 'pairs' | 'speech' | 'both';
   onComplete?: () => void;

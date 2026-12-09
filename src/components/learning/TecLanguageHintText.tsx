@@ -4,6 +4,7 @@ import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
 
 interface Props {
+  key?: string | number;
   text: string;
   words: TecLanguageLessonWord[];
   korean: boolean;

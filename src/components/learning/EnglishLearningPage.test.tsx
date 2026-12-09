@@ -557,7 +557,7 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(api.submitAnswer).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Monte: “Meu nome é Ana.”')).toBeTruthy();
     for (const token of ['My', 'name', 'is', 'Ana.']) {
-      fireEvent.click(screen.getByRole('button', { name: token, exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: token }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Próximo desafio' }));
