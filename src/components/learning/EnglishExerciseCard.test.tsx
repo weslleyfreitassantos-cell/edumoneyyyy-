@@ -17,6 +17,27 @@ afterEach(() => {
 });
 
 describe('EnglishExerciseCard', () => {
+  it('opens a contextual word hint without submitting, and hides answer-related hints', () => {
+    const onSubmit = vi.fn();
+    const vocabulary = [
+      { id: 'w1', locale: 'en-US' as const, word: 'boarding pass', translation: 'cartão de embarque', definition: null, part_of_speech: 'substantivo', phonetic: null, examples: [] },
+      { id: 'w2', locale: 'en-US' as const, word: 'gate', translation: 'portão', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+    ];
+    const exercise: EnglishExercise = {
+      id: 'hint', position: 1, type: 'MULTIPLE_CHOICE', instruction: 'Leia e escolha.',
+      prompt: 'Show your boarding pass at the gate.', options: ['portão', 'balcão'], word_bank: [], left_items: [], right_items: [], audio_text: null,
+    };
+    const view = render(<EnglishExerciseCard exercise={exercise} vocabulary={vocabulary} resetToken={0} onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'boarding pass: ver significado' }));
+    expect(screen.getByText('cartão de embarque')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'gate: ver significado' })).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar significado' }));
+    expect(screen.queryByText('cartão de embarque')).toBeNull();
+    view.rerender(<EnglishExerciseCard exercise={{ ...exercise, type: 'TRANSLATION' }} vocabulary={vocabulary} resetToken={1} onSubmit={onSubmit} />);
+    expect(screen.queryByRole('button', { name: 'boarding pass: ver significado' })).toBeNull();
+  });
+
   it('does not reveal the expected response in the pre-answer conversation context', () => {
     const expected = 'A single ticket to Oxford, please.';
     const exercise: EnglishExercise = {

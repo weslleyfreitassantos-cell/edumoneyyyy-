@@ -1,3 +1,4 @@
+import './tec-idiomas-stitch.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, Clock3, Flame, LockKeyhole, Play, RotateCcw, Settings2, Sparkles, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -157,6 +158,7 @@ export default function EnglishLearningPage() {
   const [learningHomeStatus, setLearningHomeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [session, setSession] = useState<EnglishLessonSession | null>(null);
   const [lessonVocabulary, setLessonVocabulary] = useState<TecLanguageLessonWord[]>([]);
+  const [vocabularyScope, setVocabularyScope] = useState('');
   const [lessonVocabularyStatus, setLessonVocabularyStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [lessonVocabularyRetry, setLessonVocabularyRetry] = useState(0);
   const [lessonVocabularyIntroduced, setLessonVocabularyIntroduced] = useState(false);
@@ -195,6 +197,7 @@ export default function EnglishLearningPage() {
     void tecEnglishService.prepareLessonVocabulary(currentInstitutionId, session.session_id).then((words) => {
       if (!active) return;
       setLessonVocabulary(words);
+      setVocabularyScope(currentInstitutionId + ':' + session.session_id);
       setLessonVocabularyStatus('ready');
     }).catch(() => {
       if (!active) return;
@@ -793,7 +796,7 @@ export default function EnglishLearningPage() {
     const reviewCourseCode = courseMaps.find((course) => tecLanguageLocale(course.course.code) === reviewLocale)?.course.code;
     const reviewUsesKorean = reviewLocale === 'ko-KR';
     return (
-      <main className="mx-auto w-full max-w-3xl space-y-5 px-1 pb-10">
+      <main className="tec-idiomas mx-auto w-full max-w-3xl space-y-5 px-1 pb-10">
         <button type="button" onClick={() => void returnToMap()} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold text-[#005bbf] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005bbf]">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Voltar ao percurso
         </button>
@@ -820,7 +823,7 @@ export default function EnglishLearningPage() {
 
   if (screen === 'intro' && session) {
     return (
-      <main className="mx-auto w-full max-w-3xl space-y-6 px-1 pb-10">
+      <main className="tec-idiomas mx-auto w-full max-w-3xl space-y-6 px-1 pb-10">
         <button type="button" onClick={() => void returnToMap()} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold text-[#005bbf] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005bbf]">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Voltar ao mapa
         </button>
@@ -849,7 +852,7 @@ export default function EnglishLearningPage() {
   if (screen === 'lesson' && session?.exercise) {
     const percentage = Math.round(((session.current_position - 1) / session.total_exercises) * 100);
     return (
-      <main className="mx-auto w-full max-w-3xl space-y-5 px-1 pb-10">
+      <main className="tec-idiomas mx-auto w-full max-w-3xl space-y-5 px-1 pb-10">
         <div className="flex items-center justify-between gap-4">
           <button type="button" onClick={() => void returnToMap()} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold text-[#005bbf] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005bbf]">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Sair da lição
@@ -863,11 +866,11 @@ export default function EnglishLearningPage() {
             ) : null}
           </div>
         </div>
-        <div className="rounded-full bg-slate-200 dark:bg-slate-800" role="progressbar" aria-label={`Progresso da lição: desafio ${session.current_position} de ${session.total_exercises}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
+        <div className="tec-progress rounded-full bg-slate-200 dark:bg-slate-800" role="progressbar" aria-label={`Progresso da lição: desafio ${session.current_position} de ${session.total_exercises}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
           <div className="h-2.5 rounded-full bg-emerald-500 transition-[width]" style={{ width: `${percentage}%` }} />
         </div>
         <p className="text-right text-sm font-semibold text-slate-600 dark:text-slate-300">Desafio {session.current_position} de {session.total_exercises}</p>
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
+        <section className="tec-lesson-card rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
           {answerResult ? (
             <div className={`mb-6 rounded-2xl border p-4 ${answerResult.is_correct ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100'}`} role="status">
               <p className="text-lg font-extrabold"><KoreanText text={answerResult.feedback} enabled={showKoreanRomanization} /></p>
@@ -883,7 +886,7 @@ export default function EnglishLearningPage() {
               Tentar novamente
             </button>
           ) : (
-            <EnglishExerciseCard exercise={session.exercise} courseCode={session.course_code} attemptSeed={session.session_id} resetToken={resetToken} disabled={submitting} onSubmit={(response) => void submitAnswer(response)} />
+            <EnglishExerciseCard exercise={session.exercise} vocabulary={vocabularyScope === currentInstitutionId + ':' + session.session_id ? lessonVocabulary : []} courseCode={session.course_code} attemptSeed={session.session_id} resetToken={resetToken} disabled={submitting} onSubmit={(response) => void submitAnswer(response)} />
           )}
         </section>
         {pageError ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">{pageError}</p> : null}
@@ -903,8 +906,8 @@ export default function EnglishLearningPage() {
 
   if (screen === 'result' && session && answerResult) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-1 pb-10">
-        <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-sky-50 p-7 text-center shadow-sm dark:border-emerald-900 dark:from-emerald-950/40 dark:to-slate-900 sm:p-10">
+      <main className="tec-idiomas mx-auto w-full max-w-3xl px-1 pb-10">
+        <section className="tec-celebration rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-sky-50 p-7 text-center shadow-sm dark:border-emerald-900 dark:from-emerald-950/40 dark:to-slate-900 sm:p-10">
           <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="h-8 w-8" aria-hidden="true" /></span>
           <p className="mt-5 text-sm font-extrabold uppercase tracking-[0.16em] text-emerald-800 dark:text-emerald-200">Lição concluída</p>
           <h1 className="mt-2 text-3xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={session.lesson_title} enabled={showKoreanRomanization} /></h1>
@@ -921,17 +924,17 @@ export default function EnglishLearningPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-1 pb-10">
+    <main className="tec-idiomas mx-auto w-full max-w-5xl space-y-6 px-1 pb-10">
       <Link to="/student/study" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold text-[#005bbf] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005bbf]">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Central de Estudos
       </Link>
 
-      <header className="rounded-3xl bg-gradient-to-br from-sky-700 via-blue-700 to-indigo-800 p-5 text-white shadow-sm sm:p-7">
+      <header className="tec-hero rounded-3xl bg-gradient-to-br from-sky-700 via-blue-700 to-indigo-800 p-5 text-white shadow-sm sm:p-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-100">Seu curso</p>
             <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{activeLanguageName}</h1>
-            {activeCourse ? <p className="mt-1 text-sm font-semibold text-blue-50">{completedLessons} de {totalLessons} lições · {totalXp} XP</p> : null}
+            {activeCourse ? <p className="sr-only">{completedLessons} de {totalLessons} lições · {totalXp} XP</p> : null}
             {activeCourse && activeCourse.stats.current_streak > 0 ? <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-bold text-white" aria-label={`Sequência atual de ${activeCourse.stats.current_streak} dias`}><Flame className="h-4 w-4 text-amber-200" aria-hidden="true" /> {activeCourse.stats.current_streak} {activeCourse.stats.current_streak === 1 ? 'dia de sequência' : 'dias de sequência'}</p> : null}
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -948,6 +951,13 @@ export default function EnglishLearningPage() {
             ) : null}
           </div>
         </div>
+        {activeCourse ? (
+          <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-2xl border border-white/20 bg-white/10 p-3"><Sparkles className="mb-1 h-5 w-5 text-amber-200" aria-hidden="true" /><p className="text-xl font-extrabold tabular-nums sm:text-2xl">{totalXp}</p><p className="text-xs font-medium text-blue-50">XP acumulado</p></div>
+            <div className="rounded-2xl border border-white/20 bg-white/10 p-3"><BookOpen className="mb-1 h-5 w-5 text-emerald-200" aria-hidden="true" /><p className="text-xl font-extrabold tabular-nums sm:text-2xl">{completedLessons}/{totalLessons}</p><p className="text-xs font-medium text-blue-50">Lições completas</p></div>
+            <div className="rounded-2xl border border-white/20 bg-white/10 p-3"><Flame className="mb-1 h-5 w-5 text-orange-200" aria-hidden="true" /><p className="text-xl font-extrabold tabular-nums sm:text-2xl">{activeCourse.stats.current_streak}</p><p className="text-xs font-medium text-blue-50">Dias de sequência</p></div>
+          </div>
+        ) : null}
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-label={`Progresso de ${activeLanguageName}: ${progressPercent}%`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
           <div className="h-full rounded-full bg-emerald-300 transition-[width] duration-300" style={{ width: `${progressPercent}%` }} />
         </div>
@@ -1150,7 +1160,7 @@ export default function EnglishLearningPage() {
               {course.units.map((unit) => {
                 const unitCompleted = unit.lessons.filter((lesson) => lesson.status === 'COMPLETED').length;
                 return (
-                  <section key={unit.id} aria-labelledby={`unit-${unit.id}`} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+                  <section key={unit.id} aria-labelledby={`unit-${unit.id}`} className="tec-unit rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-sky-700 dark:text-sky-300">Unidade {unit.position}</p>

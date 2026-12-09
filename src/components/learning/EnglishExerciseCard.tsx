@@ -6,8 +6,9 @@ import { koreanRomanizedText } from '../../lib/koreanRomanization';
 import { seededExerciseOrder } from '../../lib/tecEnglishExerciseOrder';
 import { getLanguageAudioAutoPlay, getLanguageAudioRate, getLanguageAudioVoice, getLanguageAudioVoices, playLanguageAudio, setLanguageAudioAutoPlay, setLanguageAudioRate, setLanguageAudioVoice, stopLanguageAudio } from '../../lib/tecLanguageAudio';
 import { getLanguageSpeechRecognition, type LanguageSpeechRecognition } from '../../lib/tecLanguageSpeech';
-import type { EnglishExercise } from '../../services/tecEnglishService';
+import type { EnglishExercise, TecLanguageLessonWord } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
+import TecLanguageHintText from './TecLanguageHintText';
 
 interface EnglishExerciseCardProps {
   exercise: EnglishExercise;
@@ -15,10 +16,11 @@ interface EnglishExerciseCardProps {
   attemptSeed?: string;
   resetToken: number;
   disabled?: boolean;
+  vocabulary?: TecLanguageLessonWord[];
   onSubmit: (response: Record<string, unknown>) => void;
 }
 
-export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed = exercise.id, resetToken, disabled = false, onSubmit }: EnglishExerciseCardProps) {
+export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed = exercise.id, resetToken, disabled = false, vocabulary = [], onSubmit }: EnglishExerciseCardProps) {
   const languageLocale = tecLanguageLocale(courseCode, exercise.skill_code);
   const languageName = tecLanguageName(courseCode, exercise.skill_code);
   const showKoreanRomanization = languageLocale === 'ko-KR';
@@ -242,9 +244,17 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   }
 
   const showTextInput = ['TRANSLATION', 'LISTENING', 'SPEAKING'].includes(exercise.type);
+  // Contextual study hints use the lesson's vetted vocabulary, not answer keys.
+  // Never expose hints for direct translation, matching, listening or speaking.
+  const hintWords = exercise.type === 'MULTIPLE_CHOICE' ? vocabulary.filter((word) =>
+    word.locale === languageLocale && !exercise.options.some((option) =>
+      option.toLocaleLowerCase().includes(word.word.toLocaleLowerCase()) ||
+      option.toLocaleLowerCase().includes(word.translation.toLocaleLowerCase())
+    )
+  ) : [];
 
   return (
-    <form onSubmit={submit} className="space-y-5" aria-labelledby="english-exercise-prompt">
+    <form onSubmit={submit} className="tec-exercise space-y-6" aria-labelledby="english-exercise-prompt">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-300"><KoreanText text={exercise.instruction} enabled={showKoreanRomanization} /></p>
@@ -255,13 +265,13 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
             {exercise.dialogue_context?.length ? <div className="mb-2 flex flex-wrap gap-2"><button type="button" disabled={dialoguePlaying || disabled} onClick={() => void playDialogue()} className="min-h-10 rounded-lg bg-sky-700 px-3 text-sm font-bold text-white disabled:opacity-50">Ouvir diálogo</button>{dialoguePlaying ? <button type="button" onClick={stopAudio} className="min-h-10 rounded-lg border border-sky-300 px-3 text-sm font-bold text-sky-900 dark:border-sky-800 dark:text-sky-100">Parar diálogo</button> : null}</div> : null}
             {exercise.dialogue_context?.map((turn, index) => (
               <div key={`${turn.speaker}-${index}`} className={`flex max-w-[90%] items-start gap-2 rounded-xl px-3 py-2 text-sm ${turn.speaker === 'Você' ? 'ml-auto bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100' : 'bg-sky-700 text-white'}`}>
-                <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase opacity-75"><KoreanText text={turn.speaker} enabled={showKoreanRomanization} /></span><KoreanText text={turn.text} enabled={showKoreanRomanization} /></span><button type="button" onClick={() => playDialogueLine(turn.text)} aria-label={`Ouvir fala de ${turn.speaker}`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-current/30 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>
+                <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase opacity-75"><KoreanText text={turn.speaker} enabled={showKoreanRomanization} /></span><TecLanguageHintText key={exercise.id + turn.text} text={turn.text} words={hintWords} korean={showKoreanRomanization} onListen={playDialogueLine} /></span><button type="button" onClick={() => playDialogueLine(turn.text)} aria-label={`Ouvir fala de ${turn.speaker}`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-current/30 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>
               </div>
             ))}
             {exercise.dialogue_speaker ? <p className="pt-1 text-xs font-bold uppercase tracking-wide text-sky-800 dark:text-sky-200"><KoreanText text={`${exercise.dialogue_speaker} diz:`} enabled={showKoreanRomanization} /></p> : null}
           </section>
         ) : null}
-        <h2 id="english-exercise-prompt" className="mt-2 text-xl font-extrabold leading-snug text-slate-900 dark:text-white sm:text-2xl"><KoreanText text={exercise.prompt} enabled={showKoreanRomanization} /></h2>
+        <h2 id="english-exercise-prompt" className="mt-2 text-xl font-extrabold leading-snug text-slate-900 dark:text-white sm:text-2xl"><TecLanguageHintText key={exercise.id + resetToken} text={exercise.prompt} words={hintWords} korean={showKoreanRomanization} onListen={playDialogueLine} /></h2>
       </div>
 
       {exercise.audio_text ? (
@@ -306,7 +316,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
           {optionOrder.map((optionIndex, displayIndex) => {
             const option = exercise.options[optionIndex];
             return (
-              <button key={`${optionIndex}-${option}`} type="button" aria-pressed={choice === option} disabled={disabled} onClick={() => setChoice(option)} className={`min-h-12 rounded-xl border px-4 py-3 text-left font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-60 ${choice === option ? 'border-sky-700 bg-sky-50 text-sky-950 dark:border-sky-400 dark:bg-sky-950/60 dark:text-white' : 'border-slate-200 bg-white text-slate-800 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'}`}>
+              <button key={`${optionIndex}-${option}`} type="button" aria-pressed={choice === option} disabled={disabled} onClick={() => setChoice(option)} className={`tec-choice min-h-12 rounded-xl border px-4 py-3 text-left font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-60 ${choice === option ? 'border-sky-700 bg-sky-50 text-sky-950 dark:border-sky-400 dark:bg-sky-950/60 dark:text-white' : 'border-slate-200 bg-white text-slate-800 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'}`}>
                 <span className="mr-3 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm dark:bg-slate-800">{String.fromCharCode(65 + displayIndex)}</span>
                 <KoreanText text={option} enabled={showKoreanRomanization} />
               </button>
@@ -371,7 +381,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       {speechMessage ? <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{speechMessage}</p> : null}
       {localError ? <p role="alert" className="text-sm font-semibold text-rose-700 dark:text-rose-300">{localError}</p> : null}
 
-      <button type="submit" disabled={disabled} className="min-h-12 w-full rounded-xl bg-[#075ec8] px-5 py-3 font-extrabold text-white shadow-sm transition hover:bg-[#064ea6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:w-auto">
+      <button type="submit" disabled={disabled} className="tec-action min-h-12 w-full rounded-xl bg-[#075ec8] px-5 py-3 font-extrabold text-white shadow-sm transition hover:bg-[#064ea6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:w-auto">
         Conferir resposta
       </button>
     </form>
