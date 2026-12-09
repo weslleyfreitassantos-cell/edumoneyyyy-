@@ -6,7 +6,12 @@ import { getLanguageSpeechRecognition, normalizeLanguageSpeechComparison, type L
 import type { TecLanguageLessonWord } from '../../services/tecEnglishService';
 import KoreanText from './KoreanText';
 
-export default function TecLanguagePracticeRound({ words, seed }: { words: TecLanguageLessonWord[]; seed: string }) {
+export default function TecLanguagePracticeRound({ words, seed, mode = 'both', onComplete }: {
+  words: TecLanguageLessonWord[];
+  seed: string;
+  mode?: 'pairs' | 'speech' | 'both';
+  onComplete?: () => void;
+}) {
   const unique = useMemo(() => {
     const sources = new Set<string>();
     const meanings = new Set<string>();
@@ -17,7 +22,7 @@ export default function TecLanguagePracticeRound({ words, seed }: { words: TecLa
       sources.add(source); meanings.add(meaning); return true;
     });
   }, [words]);
-  const [stage, setStage] = useState<'ready' | 'pairs' | 'speech' | 'done'>('ready');
+  const [stage, setStage] = useState<'ready' | 'pairs' | 'speech' | 'done'>(onComplete ? (mode === 'speech' ? 'speech' : 'pairs') : 'ready');
   const [batch, setBatch] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [matched, setMatched] = useState<string[]>([]);
@@ -68,12 +73,12 @@ export default function TecLanguagePracticeRound({ words, seed }: { words: TecLa
   };
   const reset = () => {
     stop(); stopLanguageAudio(); setListening(false); setBatch(0); setPosition(0);
-    setMatched([]); setSelected(null); setWrong(null); setSpoken(''); setMessage(''); setStage('pairs');
+    setMatched([]); setSelected(null); setWrong(null); setSpoken(''); setMessage(''); setStage(mode === 'speech' ? 'speech' : 'pairs');
   };
   if (!unique.length) return null;
   return (
     <section aria-label="Rodada de treino de vocabulário" className="mt-5 space-y-4 rounded-3xl border border-teal-200 bg-white p-4 dark:border-teal-900 dark:bg-slate-900 sm:p-6">
-      <div><p className="text-xs font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Treino rápido</p><h2 className="mt-1 text-xl font-extrabold text-slate-950 dark:text-white">Associe e fale</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Prática livre das palavras desta aula, sem alterar o XP.</p></div>
+      <div><p className="text-xs font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300">Treino rápido</p><h2 className="mt-1 text-xl font-extrabold text-slate-950 dark:text-white">{mode === 'pairs' ? 'Associe as palavras' : mode === 'speech' ? 'Pratique a fala' : 'Associe e fale'}</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Prática livre das palavras desta aula, sem alterar o XP.</p></div>
       {stage === 'ready' ? <button type="button" onClick={reset} className="tec-action min-h-12 rounded-xl px-5 font-extrabold">Começar treino de cards e fala</button> : null}
       {stage === 'pairs' ? <>
         <p className="font-bold text-slate-800 dark:text-slate-100">Encontre os pares: português e idioma estudado</p>
@@ -88,8 +93,8 @@ export default function TecLanguagePracticeRound({ words, seed }: { words: TecLa
         <p role="status" className="text-sm font-semibold text-slate-700 dark:text-slate-200">{wrong ? 'Esse par não combina. Tente outra associação.' : matched.length === group.length ? 'Todos os pares encontrados!' : matched.length + ' de ' + group.length + ' pares encontrados'}</p>
         {matched.length === group.length ? <button type="button" className="tec-action min-h-12 rounded-xl px-5 font-extrabold" onClick={() => {
           if ((batch + 1) * 5 < unique.length) { setBatch((current) => current + 1); setMatched([]); setSelected(null); setWrong(null); }
-          else { setStage('speech'); setPosition(0); }
-        }}>{(batch + 1) * 5 < unique.length ? 'Próximos cards' : 'Agora pratique a fala'}</button> : null}
+          else if (mode === 'pairs') { setStage('done'); } else { setStage('speech'); setPosition(0); }
+        }}>{(batch + 1) * 5 < unique.length ? 'Próximos cards' : mode === 'pairs' ? 'Concluir associação' : 'Agora pratique a fala'}</button> : null}
       </> : null}
       {stage === 'speech' && word ? <>
         <p className="text-sm font-bold text-slate-600 dark:text-slate-300">Fale a palavra {position + 1} de {unique.length}</p>
@@ -106,7 +111,7 @@ export default function TecLanguagePracticeRound({ words, seed }: { words: TecLa
           if (position + 1 >= unique.length) setStage('done'); else setPosition((p) => p + 1);
         }} className="tec-action min-h-12 rounded-xl px-5 font-extrabold disabled:opacity-50">{spokenMatches ? 'Próxima palavra' : 'Avançar sem validar a fala'}</button>
       </> : null}
-      {stage === 'done' ? <div className="rounded-2xl bg-emerald-50 p-5 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"><Check className="mb-2 h-7 w-7" aria-hidden="true" /><p className="text-lg font-extrabold">Treino concluído!</p><p className="mt-1 text-sm">Continue para os desafios da lição.</p><button type="button" onClick={reset} className="mt-3 min-h-10 rounded-xl border border-current px-3 font-bold">Praticar novamente</button></div> : null}
+      {stage === 'done' ? <div className="rounded-2xl bg-emerald-50 p-5 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"><Check className="mb-2 h-7 w-7" aria-hidden="true" /><p className="text-lg font-extrabold">Treino concluído!</p><p className="mt-1 text-sm">Continue para os desafios da lição.</p><button type="button" onClick={onComplete ?? reset} className="mt-3 min-h-10 rounded-xl border border-current px-3 font-bold">{onComplete ? 'Continuar lição' : 'Praticar novamente'}</button></div> : null}
     </section>
   );
 }

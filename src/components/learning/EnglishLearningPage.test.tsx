@@ -529,6 +529,50 @@ describe('EnglishLearningPage · Tec Idiomas estudante', () => {
     expect(await screen.findByText('Desafio 1 de 7')).toBeTruthy();
   });
 
+  it('intercala associação e fala entre os desafios sem enviar respostas extras ao servidor', async () => {
+    api.prepareLessonVocabulary.mockResolvedValue([
+      { id: 'car', locale: 'en-US', word: 'car', translation: 'carro', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+      { id: 'water', locale: 'en-US', word: 'water', translation: 'água', definition: null, part_of_speech: null, phonetic: null, examples: [] },
+    ]);
+    api.submitAnswer
+      .mockResolvedValueOnce(answerResult({ next_position: 2, next_exercise: makeSession(2).exercise }))
+      .mockResolvedValueOnce(answerResult({ next_position: 3, next_exercise: makeSession(3).exercise }))
+      .mockResolvedValueOnce(answerResult({ next_position: 4, next_exercise: makeSession(4).exercise }));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Inglês' });
+    fireEvent.click(screen.getByRole('button', { name: /Começar do zero/ }));
+    await screen.findByRole('heading', { name: 'Conheça antes de praticar' });
+    fireEvent.click(screen.getByRole('button', { name: 'Pular apresentação e iniciar' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Good morning, class\./ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Próximo desafio' }));
+    expect(await screen.findByRole('heading', { name: 'Associe as palavras' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Conferir resposta' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Treinar significado: carro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Treinar palavra: car' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Treinar significado: água' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Treinar palavra: water' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir associação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar lição' }));
+    expect(api.submitAnswer).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Monte: “Meu nome é Ana.”')).toBeTruthy();
+    for (const token of ['My', 'name', 'is', 'Ana.']) {
+      fireEvent.click(screen.getByRole('button', { name: token, exact: true }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Próximo desafio' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Good morning, class\./ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Próximo desafio' }));
+    expect(await screen.findByRole('heading', { name: 'Pratique a fala' })).toBeTruthy();
+    expect(screen.getByText('Fale a palavra 1 de 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pular treino e continuar' }));
+    expect(await screen.findByText('Desafio 4 de 7')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Conferir resposta' })).toBeTruthy();
+    expect(api.submitAnswer).toHaveBeenCalledTimes(3);
+    expect(api.prepareLessonVocabulary).toHaveBeenCalledTimes(1);
+  });
+
   it('mantém idempotência por resposta, permite corrigir erro e concluir o percurso', async () => {
     const randomUUID = vi.fn().mockReturnValueOnce('placement-attempt-key').mockReturnValueOnce('wrong-attempt-key').mockReturnValueOnce('correct-attempt-key');
     vi.stubGlobal('crypto', { randomUUID });

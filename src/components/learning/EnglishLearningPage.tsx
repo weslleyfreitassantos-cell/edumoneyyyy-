@@ -163,6 +163,7 @@ export default function EnglishLearningPage() {
   const [lessonVocabularyStatus, setLessonVocabularyStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [lessonVocabularyRetry, setLessonVocabularyRetry] = useState(0);
   const [lessonVocabularyIntroduced, setLessonVocabularyIntroduced] = useState(false);
+  const [practiceCheckpoint, setPracticeCheckpoint] = useState<{ key: string; mode: 'pairs' | 'speech' | 'both' } | null>(null);
   const [skillReview, setSkillReview] = useState<EnglishSkillReview | null>(null);
   const [skillReviewResult, setSkillReviewResult] = useState<EnglishSkillReviewResult | null>(null);
   const [answerResult, setAnswerResult] = useState<EnglishAnswerResult | null>(null);
@@ -182,6 +183,8 @@ export default function EnglishLearningPage() {
   const mapRequestGeneration = useRef(0);
   const learningHomeRequestGeneration = useRef(0);
   const profileId = profile?.id;
+  const activeVocabularyScope = profileId && currentInstitutionId && session?.session_id ? profileId + ':' + currentInstitutionId + ':' + session.session_id : '';
+  const vocabularyActive = screen === 'intro' || screen === 'lesson';
   const currentPlacementKey = profileId && currentInstitutionId
     ? placementStorageKey(profileId, currentInstitutionId, selectedLanguage)
     : '';
@@ -191,14 +194,14 @@ export default function EnglishLearningPage() {
   }, [screen, session?.session_id]);
 
   useEffect(() => {
-    if (screen !== 'intro' || !session?.session_id || !currentInstitutionId) return;
+    if (!vocabularyActive || !session?.session_id || !currentInstitutionId || !profileId) return;
     let active = true;
     setLessonVocabulary([]);
     setLessonVocabularyStatus('loading');
     void tecEnglishService.prepareLessonVocabulary(currentInstitutionId, session.session_id).then((words) => {
       if (!active) return;
       setLessonVocabulary(words);
-      setVocabularyScope(currentInstitutionId + ':' + session.session_id);
+      setVocabularyScope(activeVocabularyScope);
       setLessonVocabularyStatus('ready');
     }).catch(() => {
       if (!active) return;
@@ -206,7 +209,7 @@ export default function EnglishLearningPage() {
       setLessonVocabularyStatus('error');
     });
     return () => { active = false; };
-  }, [currentInstitutionId, lessonVocabularyRetry, screen, session?.session_id]);
+  }, [activeVocabularyScope, currentInstitutionId, lessonVocabularyRetry, vocabularyActive, session?.session_id, profileId]);
 
   useEffect(() => {
     if (screen !== 'intro' || lessonVocabularyStatus !== 'ready' || lessonVocabulary.length === 0 || !getLanguageAudioAutoPlay()) return;
@@ -455,6 +458,7 @@ export default function EnglishLearningPage() {
           session.session_id,
         );
         pendingAnswer.current = null;
+        setPracticeCheckpoint(null);
         setSession(restarted);
         setAnswerResult(null);
         setResetToken((value) => value + 1);
@@ -542,6 +546,7 @@ export default function EnglishLearningPage() {
         : await tecEnglishService.startLesson(currentInstitutionId, lesson.id);
       setPlacementFlow((current) => current ? { ...current, mode: 'CLOSED', openedManually: false } : current);
       pendingAnswer.current = null;
+      setPracticeCheckpoint(null);
       setSession({ ...opened, course_code: lesson.course_code ?? opened.course_code });
       setAnswerResult(null);
       setResetToken((value) => value + 1);
@@ -765,6 +770,17 @@ export default function EnglishLearningPage() {
       await refreshMap(true);
       return;
     }
+    // Short, ungraded practice checkpoints between server-graded challenges.
+    // The server position is advanced normally; skipping never changes XP.
+    const nextPosition = answerResult.next_position;
+    const midPosition = Math.max(3, Math.floor(session.total_exercises / 2) + 1);
+    const mode = nextPosition === 2
+      ? (session.total_exercises === 2 ? 'both' : 'pairs')
+      : nextPosition === midPosition ? 'speech' : null;
+    setPracticeCheckpoint(mode && lessonVocabularyStatus === 'ready' && vocabularyScope === activeVocabularyScope
+      && lessonVocabulary.some((word) => word.word.trim() && word.translation.trim())
+      ? { key: activeVocabularyScope + ':' + nextPosition, mode }
+      : null);
     setSession({
       ...session,
       current_position: answerResult.next_position,
@@ -835,7 +851,6 @@ export default function EnglishLearningPage() {
           {lessonVocabularyStatus === 'loading' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 p-4 text-sm font-semibold text-sky-900 dark:bg-sky-950/40 dark:text-sky-100"><span role="status">Preparando as palavras desta etapa…</span><button type="button" onClick={() => setScreen('lesson')} className="min-h-10 rounded-lg border border-sky-800/30 px-3 font-bold">Pular apresentação e iniciar</button></div> : null}
           {lessonVocabularyStatus === 'error' ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span>Não foi possível carregar a apresentação de palavras. Você ainda pode iniciar os desafios.</span><button type="button" onClick={() => setLessonVocabularyRetry((value) => value + 1)} className="min-h-10 rounded-lg border border-amber-800/30 px-3 font-bold">Tentar novamente</button></div> : null}
           {lessonVocabularyStatus === 'ready' && lessonVocabulary.length > 0 ? <TecLanguageWordIntroduction words={lessonVocabulary} onSelfAssessment={assessLessonVocabulary} onComplete={() => setLessonVocabularyIntroduced(true)} /> : null}
-          {lessonVocabularyIntroduced && lessonVocabularyStatus === 'ready' && vocabularyScope === currentInstitutionId + ':' + session.session_id && lessonVocabulary.length > 0 ? <TecLanguagePracticeRound key={session.session_id} words={lessonVocabulary} seed={session.session_id} /> : null}
           {lessonVocabularyStatus === 'ready' && lessonVocabulary.length === 0 ? <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Esta etapa não tem uma lista de vocabulário aprovada separadamente. Os desafios continuam disponíveis.</p> : null}
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
             <span className="rounded-full bg-sky-50 px-3 py-2 dark:bg-sky-950/50">{session.total_exercises} desafios curtos</span>
@@ -853,6 +868,9 @@ export default function EnglishLearningPage() {
 
   if (screen === 'lesson' && session?.exercise) {
     const percentage = Math.round(((session.current_position - 1) / session.total_exercises) * 100);
+    const activePractice = practiceCheckpoint?.key === activeVocabularyScope + ':' + session.current_position
+      && lessonVocabularyStatus === 'ready' && vocabularyScope === activeVocabularyScope
+      && lessonVocabulary.some((word) => word.word.trim() && word.translation.trim()) ? practiceCheckpoint : null;
     return (
       <main className="tec-idiomas mx-auto w-full max-w-3xl space-y-5 px-1 pb-10">
         <div className="flex items-center justify-between gap-4">
@@ -873,6 +891,19 @@ export default function EnglishLearningPage() {
         </div>
         <p className="text-right text-sm font-semibold text-slate-600 dark:text-slate-300">Desafio {session.current_position} de {session.total_exercises}</p>
         <section className="tec-lesson-card rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
+          {activePractice ? (
+            <>
+              <TecLanguagePracticeRound
+                key={activePractice.key}
+                words={lessonVocabulary.slice(0, activePractice.mode === 'speech' ? 3 : 5)}
+                seed={activePractice.key}
+                mode={activePractice.mode}
+                onComplete={() => setPracticeCheckpoint(null)}
+              />
+              <button type="button" onClick={() => setPracticeCheckpoint(null)} className="mt-4 min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">Pular treino e continuar</button>
+            </>
+          ) : (
+            <>
           {answerResult ? (
             <div className={`mb-6 rounded-2xl border p-4 ${answerResult.is_correct ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100'}`} role="status">
               <p className="text-lg font-extrabold"><KoreanText text={answerResult.feedback} enabled={showKoreanRomanization} /></p>
@@ -888,7 +919,9 @@ export default function EnglishLearningPage() {
               Tentar novamente
             </button>
           ) : (
-            <EnglishExerciseCard exercise={session.exercise} vocabulary={vocabularyScope === currentInstitutionId + ':' + session.session_id ? lessonVocabulary : []} courseCode={session.course_code} attemptSeed={session.session_id} resetToken={resetToken} disabled={submitting} onSubmit={(response) => void submitAnswer(response)} />
+            <EnglishExerciseCard exercise={session.exercise} vocabulary={vocabularyScope === activeVocabularyScope ? lessonVocabulary : []} courseCode={session.course_code} attemptSeed={session.session_id} resetToken={resetToken} disabled={submitting} onSubmit={(response) => void submitAnswer(response)} />
+          )}
+            </>
           )}
         </section>
         {pageError ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">{pageError}</p> : null}
