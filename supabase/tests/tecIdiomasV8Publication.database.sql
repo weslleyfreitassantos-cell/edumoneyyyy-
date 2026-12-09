@@ -9,6 +9,7 @@ declare
   v_fingerprint text;
   v_event_fingerprint text;
   v_events integer;
+  v_expansion_published boolean;
 begin
   for expected in
     select * from (values
@@ -79,18 +80,26 @@ begin
       end if;
     end if;
 
+    select exists(select 1 from private.tec_english_technical_publication_events event
+      where event.course_code=expected.course_code and event.content_version=expected.content_version
+        and event.source_migration='20261209013806' and event.publication_kind='TECHNICAL_CATALOG'
+        and event.content_fingerprint=private.tec_english_course_fingerprint(expected.course_code,expected.content_version))
+      into v_expansion_published;
+    if expected.unit_count>expected.historical_unit_count and not v_expansion_published then
+      raise exception 'Expanded catalog missing technical publication event: %',expected.course_code;
+    end if;
     if (select count(*) from public.tec_english_units unit
          where unit.course_code = expected.course_code and unit.content_version = expected.content_version
-           and unit.publication_status = 'PUBLISHED') <> expected.historical_unit_count
+           and unit.publication_status = 'PUBLISHED') <> (case when v_expansion_published then expected.unit_count else expected.historical_unit_count end)
        or (select count(*) from public.tec_english_lessons lesson
            join public.tec_english_units unit on unit.id = lesson.unit_id
           where unit.course_code = expected.course_code and unit.content_version = expected.content_version
-            and lesson.publication_status = 'PUBLISHED') <> expected.historical_lesson_count
+            and lesson.publication_status = 'PUBLISHED') <> (case when v_expansion_published then expected.lesson_count else expected.historical_lesson_count end)
        or (select count(*) from public.tec_english_exercises exercise
            join public.tec_english_lessons lesson on lesson.id = exercise.lesson_id
            join public.tec_english_units unit on unit.id = lesson.unit_id
           where unit.course_code = expected.course_code and unit.content_version = expected.content_version
-            and exercise.publication_status = 'PUBLISHED') <> expected.historical_exercise_count then
+            and exercise.publication_status = 'PUBLISHED') <> (case when v_expansion_published then expected.exercise_count else expected.historical_exercise_count end) then
       raise exception 'V8 historical publication state changed for %', expected.course_code;
     end if;
     if exists (
@@ -141,6 +150,7 @@ begin
     from private.tec_english_technical_publication_events event
    where event.source_migration = '20261030000200';
   if v_events <> 8 then raise exception 'V8 publication audit has % rows instead of 8', v_events; end if;
+  if (select count(*) from private.tec_english_technical_publication_events where source_migration='20261209013806') <> 6 then raise exception 'Expected six expansion publication audit rows'; end if;
 
   if exists (
     select 1
