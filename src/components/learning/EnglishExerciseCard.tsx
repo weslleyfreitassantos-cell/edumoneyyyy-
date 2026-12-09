@@ -27,7 +27,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
   const [typedAnswer, setTypedAnswer] = useState('');
   const [selectedWords, setSelectedWords] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Record<string, string>>({});
-  const [selectedPairWord, setSelectedPairWord] = useState<string | null>(null);
+  const [selectedPairMeaning, setSelectedPairMeaning] = useState<string | null>(null);
   const [rate, setRate] = useState(() => getLanguageAudioRate(languageLocale));
   const [autoPlay, setAutoPlay] = useState(getLanguageAudioAutoPlay);
   const [availableVoices, setAvailableVoices] = useState(() => getLanguageAudioVoices(languageLocale));
@@ -82,7 +82,7 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
     setTypedAnswer('');
     setSelectedWords([]);
     setPairs({});
-    setSelectedPairWord(null);
+    setSelectedPairMeaning(null);
     setLocalError('');
     setSpeechMessage('');
     setAudioPlaying(false);
@@ -358,45 +358,45 @@ export default function EnglishExerciseCard({ exercise, courseCode, attemptSeed 
       {exercise.type === 'MATCHING' ? (
         <section aria-label="Jogo de pares" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Toque na palavra e depois no significado correspondente.</p>
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Toque na palavra em português e depois na palavra correspondente.</p>
             <span role="status" className="rounded-full bg-sky-50 px-3 py-1 text-sm font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-100">{Object.keys(pairs).length}/{exercise.left_items.length} pares selecionados</span>
           </div>
           <div className="grid grid-cols-2 items-start gap-3 sm:gap-5">
             <div className="space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Palavras</p>
-              {leftOrder.map((index) => {
-                const word = exercise.left_items[index];
-                const paired = Object.prototype.hasOwnProperty.call(pairs, word);
-                const selected = selectedPairWord === word;
-                return <button key={index} type="button" disabled={disabled} aria-pressed={selected} aria-label={'Palavra: ' + word} data-paired={paired} className={'tec-pair-card ' + (selected ? 'tec-pair-selected' : paired ? 'tec-pair-linked' : '')} onClick={() => { setLocalError(''); setSelectedPairWord((current) => current === word ? null : word); }}>
-                  <KoreanText text={word} enabled={showKoreanRomanization} />
-                  {paired ? <span className="tec-pair-number" aria-label={'Par ' + (index + 1)}>{index + 1}</span> : null}
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Português</p>
+              {rightOrder.map((index) => {
+                const meaning = exercise.right_items[index];
+                const linkedWord = Object.keys(pairs).find((word) => pairs[word] === meaning);
+                const selected = selectedPairMeaning === meaning;
+                return <button key={index} type="button" disabled={disabled} aria-pressed={selected} aria-label={'Significado: ' + meaning} data-paired={linkedWord !== undefined} className={'tec-pair-card ' + (selected ? 'tec-pair-selected' : linkedWord !== undefined ? 'tec-pair-linked' : '')} onClick={() => { setLocalError(''); setSelectedPairMeaning((current) => current === meaning ? null : meaning); }}>
+                  {meaning}
+                  {linkedWord !== undefined ? <span className="tec-pair-number" aria-label={'Par ' + (exercise.left_items.indexOf(linkedWord) + 1)}>{exercise.left_items.indexOf(linkedWord) + 1}</span> : null}
                 </button>;
               })}
             </div>
             <div className="space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Significados</p>
-              {rightOrder.map((index) => {
-                const meaning = exercise.right_items[index];
-                const linkedWord = Object.keys(pairs).find((word) => pairs[word] === meaning);
-                return <button key={index} type="button" disabled={disabled || selectedPairWord === null} aria-label={'Significado: ' + meaning} data-paired={linkedWord !== undefined} className={'tec-pair-card ' + (linkedWord !== undefined ? 'tec-pair-linked' : '')} onClick={() => {
-                  if (selectedPairWord === null) return;
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{languageName}</p>
+              {leftOrder.map((index) => {
+                const word = exercise.left_items[index];
+                const paired = Object.prototype.hasOwnProperty.call(pairs, word);
+                return <button key={index} type="button" disabled={disabled || selectedPairMeaning === null} aria-label={'Palavra: ' + word} data-paired={paired} className={'tec-pair-card ' + (paired ? 'tec-pair-linked' : '')} onClick={() => {
+                  if (selectedPairMeaning === null) return;
                   setPairs((current) => {
-                    const next = Object.fromEntries(Object.entries(current).filter(([word, value]) => word !== selectedPairWord && value !== meaning));
-                    return { ...next, [selectedPairWord]: meaning };
+                    const next = Object.fromEntries(Object.entries(current).filter(([key, value]) => key !== word && value !== selectedPairMeaning));
+                    return { ...next, [word]: selectedPairMeaning };
                   });
-                  setSelectedPairWord(null);
+                  setSelectedPairMeaning(null);
                   setLocalError('');
                 }}>
-                  <KoreanText text={meaning} enabled={showKoreanRomanization} />
-                  {linkedWord !== undefined ? <span className="tec-pair-number" aria-label={'Par ' + (exercise.left_items.indexOf(linkedWord) + 1)}>{exercise.left_items.indexOf(linkedWord) + 1}</span> : null}
+                  <KoreanText text={word} enabled={showKoreanRomanization} />
+                  {paired ? <span className="tec-pair-number" aria-label={'Par ' + (index + 1)}>{index + 1}</span> : null}
                 </button>;
               })}
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><Link2 className="h-4 w-4" aria-hidden="true" />Os números mostram os pares escolhidos. Confira no final.</p>
-            <button type="button" disabled={disabled || Object.keys(pairs).length === 0} onClick={() => { setPairs({}); setSelectedPairWord(null); }} className="min-h-10 rounded-xl border border-slate-300 px-3 text-sm font-bold disabled:opacity-50 dark:border-slate-700">Refazer pares</button>
+            <button type="button" disabled={disabled || Object.keys(pairs).length === 0} onClick={() => { setPairs({}); setSelectedPairMeaning(null); }} className="min-h-10 rounded-xl border border-slate-300 px-3 text-sm font-bold disabled:opacity-50 dark:border-slate-700">Refazer pares</button>
           </div>
         </section>
       ) : null}
