@@ -474,10 +474,45 @@ export async function proxyTvescolaRequest(
   });
 }
 
+/** Preserve the managed TecPlay host routing deployed in Worker version 1441. */
+async function proxyManagedTecPlayHost(request: Request, hostname: string): Promise<Response | null> {
+  const upstream = 'tecplayer.grupotec.dev.br';
+  if (!isGrupotecSubdomain(hostname) || hostname === upstream) return null;
+  const cache = (globalThis.caches as (CacheStorage & { default?: Cache }) | undefined)?.default;
+  if (!cache) return null;
+  const cacheKey = new Request('https://tecplay-host-cache.invalid/' + encodeURIComponent(hostname));
+  let isManaged = Boolean(await cache.match(cacheKey));
+  if (!isManaged) {
+    try {
+      const check = await fetch('https://' + upstream + '/api/public/platform-host/resolve?hostname=' + encodeURIComponent(hostname), {
+        headers: { Accept: 'application/json' },
+      });
+      if (check.ok) {
+        const result = await check.json() as { managed?: boolean } | null;
+        isManaged = result?.managed === true;
+        if (isManaged) await cache.put(cacheKey, new Response('1', { headers: { 'Cache-Control': 'max-age=20' } }));
+      }
+    } catch {
+      // The school continues to work if the TecPlay resolver is unavailable.
+    }
+  }
+  if (!isManaged) return null;
+  const targetUrl = new URL(request.url);
+  targetUrl.hostname = upstream;
+  const forwarded = new Request(targetUrl.toString(), request);
+  const headers = new Headers(forwarded.headers);
+  headers.set('X-TechPlay-Host', hostname);
+  headers.set('X-Forwarded-Host', hostname);
+  headers.set('X-Forwarded-Proto', 'https');
+  return fetch(new Request(forwarded, { headers }));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const hostname = new URL(request.url).hostname.toLowerCase();
 
+    const tecPlayResponse = await proxyManagedTecPlayHost(request, hostname);
+    if (tecPlayResponse) return tecPlayResponse;
     const pathname = new URL(request.url).pathname;
     if (shouldProxyNeoNewsRequest(hostname, pathname)) {
       return proxyTvescolaRequest(request);
