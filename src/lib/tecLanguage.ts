@@ -11,7 +11,7 @@ export function tecLanguageLocale(courseCode?: string, skillCode?: string): TecL
   if (courseCode?.includes('ITALIAN') || skillCode?.startsWith('it_v1_')) return 'it-IT';
   if (courseCode?.includes('JAPANESE') || skillCode?.startsWith('ja_v1_')) return 'ja-JP';
   if (courseCode?.includes('MANDARIN') || courseCode?.includes('CHINESE') || skillCode?.startsWith('zh_v1_')) return 'zh-CN';
-  if (courseCode?.includes('SPANISH') || skillCode?.startsWith('es_v1_')) return 'es-ES';
+  if (courseCode?.includes('SPANISH') || skillCode?.startsWith('es_')) return 'es-ES';
   if (courseCode?.includes('KOREAN') || skillCode?.startsWith('ko_')) return 'ko-KR';
   return 'en-US';
 }
@@ -41,4 +41,23 @@ export function tecLanguageName(courseCode?: string, skillCode?: string): string
     case 'zh-CN': return 'mandarim';
     default: return 'inglês';
   }
+}
+
+/** Format generated curriculum skill IDs for students; never change the RPC key. */
+export function tecLanguageSkillLabel(skillCode: string, label: string): string {
+  const generated = /^(en|es|ko|fr|de|it|ja|zh)_v\d+[a-z]*_u(\d+)_l(\d+)_(.+)$/i.exec(skillCode);
+  if (!generated) return label;
+  const [, language, unit, lesson, rawType] = generated;
+  const names: Record<string, string> = {
+    en: 'Inglês', es: 'Espanhol', ko: 'Coreano', fr: 'Francês',
+    de: 'Alemão', it: 'Italiano', ja: 'Japonês', zh: 'Mandarim',
+  };
+  const activities: Record<string, string> = {
+    fill_blank: 'Complete a frase', matching: 'Associação de palavras',
+    multiple_choice: 'Múltipla escolha', listening: 'Compreensão auditiva',
+    speaking: 'Prática de fala', translation: 'Tradução',
+    word_order: 'Organização de frases', dictation: 'Ditado',
+  };
+  return names[language.toLowerCase()] + ' — ' + (activities[rawType.toLowerCase()] ?? 'Prática de conteúdo') +
+    ' · Unidade ' + Number(unit) + ', lição ' + Number(lesson);
 }

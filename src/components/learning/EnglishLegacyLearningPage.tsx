@@ -1,3 +1,4 @@
+import { tecLanguageSkillLabel } from '../../lib/tecLanguage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, CheckCircle2, Clock3, Flame, LockKeyhole, Play, RotateCcw, Sparkles, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -236,7 +237,7 @@ export default function EnglishLearningPage() {
         </button>
         <section className="rounded-3xl border border-violet-200 bg-white p-5 shadow-sm dark:border-violet-900 dark:bg-slate-900 sm:p-8">
           <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">Revisão espaçada</p>
-          <h1 className="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={skillReview.label} enabled={showKoreanRomanization} /></h1>
+          <h1 className="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={tecLanguageSkillLabel(skillReview.skill_code, skillReview.label)} enabled={showKoreanRomanization} /></h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Pratique de novo no nível adequado ao seu progresso. A revisão não altera o XP das lições.</p>
           {skillReviewResult ? (
             <div className={`my-6 rounded-2xl border p-4 ${skillReviewResult.is_correct ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100'}`} role="status">
@@ -382,7 +383,7 @@ export default function EnglishLearningPage() {
             <div><p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300"><Target className="h-4 w-4" aria-hidden="true" /> Aprendizado adaptativo</p><h2 id="english-daily-title" className="mt-1 text-xl font-extrabold text-slate-950 dark:text-white">Seu próximo passo</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Revisões e nível de desafio ajustados ao seu histórico.</p></div>
             <span className="rounded-full bg-violet-50 px-3 py-2 text-sm font-bold text-violet-900 dark:bg-violet-950/50 dark:text-violet-100">{learningHome.due_reviews} {learningHome.due_reviews === 1 ? 'revisão para hoje' : 'revisões para hoje'}</span>
           </div>
-          {learningHome.weak_skills.length ? <div className="mt-4 flex flex-wrap gap-2" aria-label="Habilidades para fortalecer">{learningHome.weak_skills.map((skill) => <span key={skill.skill_code} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><KoreanText text={skill.label} enabled={showKoreanRomanization} /> · {Math.round(skill.mastery_score)}%</span>)}</div> : <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">Complete desafios para montar seu plano personalizado de revisão.</p>}
+          {learningHome.weak_skills.length ? <div className="mt-4 flex flex-wrap gap-2" aria-label="Habilidades para fortalecer">{learningHome.weak_skills.map((skill) => <span key={skill.skill_code} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><KoreanText text={tecLanguageSkillLabel(skill.skill_code, skill.label)} enabled={showKoreanRomanization} /> · {Math.round(skill.mastery_score)}%</span>)}</div> : <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">Complete desafios para montar seu plano personalizado de revisão.</p>}
           {learningHome.due_skills[0] ? <button type="button" disabled={submitting} onClick={() => void startSkillReview(learningHome.due_skills[0].skill_code)} className="mt-5 min-h-11 rounded-xl bg-violet-700 px-5 py-2.5 font-extrabold text-white hover:bg-violet-800 disabled:opacity-60">Começar revisão de <KoreanText text={learningHome.due_skills[0].label} enabled={showKoreanRomanization} /></button> : null}
         </section>
       ) : null}

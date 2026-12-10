@@ -1,3 +1,4 @@
+import { tecLanguageSkillLabel } from '../../lib/tecLanguage';
 import TecLanguagePracticeRound from './TecLanguagePracticeRound';
 import './tec-idiomas-stitch.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -819,7 +820,7 @@ export default function EnglishLearningPage() {
         </button>
         <section className="rounded-3xl border border-violet-200 bg-white p-5 shadow-sm dark:border-violet-900 dark:bg-slate-900 sm:p-8">
           <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">Revisão espaçada · {tecLanguageDisplayName(reviewCourseCode, reviewSkillCode)}</p>
-          <h1 className="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={skillReview.label} enabled={reviewUsesKorean} /></h1>
+          <h1 className="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white"><KoreanText text={tecLanguageSkillLabel(skillReview.skill_code, skillReview.label)} enabled={reviewUsesKorean} /></h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Pratique de novo no nível adequado ao seu progresso. A revisão não altera o XP das lições.</p>
           {skillReviewResult ? (
             <div className={`my-6 rounded-2xl border p-4 ${skillReviewResult.is_correct ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100'}`} role="status" aria-live="polite">
@@ -1059,8 +1060,8 @@ export default function EnglishLearningPage() {
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {[...learningHome.due_skills.map((skill) => ({ skill, due: true })), ...learningHome.weak_skills.filter((skill) => !learningHome.due_skills.some((dueSkill) => dueSkill.skill_code === skill.skill_code)).map((skill) => ({ skill, due: false }))].map(({ skill, due }) => (
                 <li key={skill.skill_code} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <span className="min-w-0"><span className="block truncate font-bold text-slate-900 dark:text-white"><KoreanText text={skill.label} enabled={tecLanguageLocale(undefined, skill.skill_code) === 'ko-KR'} /></span><span className="text-xs text-slate-600 dark:text-slate-300">Domínio atual: {Math.round(skill.mastery_score)}%</span></span>
-                  <button type="button" disabled={submitting} onClick={() => void startSkillReview(skill.skill_code)} className="min-h-10 shrink-0 rounded-lg bg-violet-700 px-3 text-sm font-bold text-white hover:bg-violet-800 disabled:opacity-60">{due ? 'Revisar' : 'Reforçar'} <KoreanText text={skill.label} enabled={tecLanguageLocale(undefined, skill.skill_code) === 'ko-KR'} /></button>
+                  <span className="min-w-0"><span className="block break-words font-bold text-slate-900 dark:text-white"><KoreanText text={tecLanguageSkillLabel(skill.skill_code, skill.label)} enabled={tecLanguageLocale(undefined, skill.skill_code) === 'ko-KR'} /></span><span className="text-xs text-slate-600 dark:text-slate-300">Domínio atual: {Math.round(skill.mastery_score)}%</span></span>
+                  <button type="button" disabled={submitting} aria-label={(due ? 'Revisar ' : 'Reforçar ') + tecLanguageSkillLabel(skill.skill_code, skill.label)} onClick={() => void startSkillReview(skill.skill_code)} className="min-h-10 shrink-0 rounded-lg bg-violet-700 px-3 text-sm font-bold text-white hover:bg-violet-800 disabled:opacity-60">{due ? 'Revisar' : 'Reforçar'}</button>
                 </li>
               ))}
             </ul>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isTecLanguageLocale, TEC_LANGUAGE_LOCALES, tecLanguageLocale } from './tecLanguage';
+import { isTecLanguageLocale, TEC_LANGUAGE_LOCALES, tecLanguageLocale, tecLanguageSkillLabel } from './tecLanguage';
 
 describe('tecLanguageLocale', () => {
   it('recognizes Korean skill codes across course versions', () => {
@@ -31,5 +31,16 @@ describe('tecLanguageLocale', () => {
       ['TEC_MANDARIN_FOUNDATIONS', 'zh-CN'],
     ] as const;
     for (const [courseCode, locale] of cases) expect(tecLanguageLocale(courseCode)).toBe(locale);
+  });
+});
+
+describe('tecLanguageSkillLabel', () => {
+  it('translates generated review identifiers while preserving authored labels', () => {
+    expect(tecLanguageSkillLabel('en_v4_u1_l1_fill_blank', 'En V4 U1 L1 Fill Blank')).toBe('Inglês — Complete a frase · Unidade 1, lição 1');
+    expect(tecLanguageSkillLabel('en_v4_u1_l1_matching', 'En V4 U1 L1 Matching')).toBe('Inglês — Associação de palavras · Unidade 1, lição 1');
+    expect(tecLanguageSkillLabel('ko_v2b_u1_l1_multiple_choice', 'Ko V2b U1 L1 Multiple Choice')).toBe('Coreano — Múltipla escolha · Unidade 1, lição 1');
+    expect(tecLanguageSkillLabel('es_v2b_u12_l3_speaking', 'technical')).toBe('Espanhol — Prática de fala · Unidade 12, lição 3');
+    expect(tecLanguageSkillLabel('greetings', 'Cumprimentos')).toBe('Cumprimentos');
+    expect(tecLanguageLocale(undefined, 'es_v2b_u1_l1_matching')).toBe('es-ES');
   });
 });
