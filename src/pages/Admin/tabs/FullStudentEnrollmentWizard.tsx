@@ -41,6 +41,7 @@ import {
 } from '../../../services/studentDocumentService';
 import { registerStudentForInclusiveEducation } from '../../../services/inclusiveEducationService';
 import { getUserFacingErrorMessage } from '../../../lib/userFacingError';
+import { PhoneInput } from '../../../components/PhoneInput';
 
 interface FullStudentEnrollmentWizardProps {
   institutionId: string;
@@ -918,7 +919,7 @@ export default function FullStudentEnrollmentWizard({
         <Field label="Data de nascimento *"><input type="date" className={inputClass} value={draft.identity.birth_date} onChange={(event) => updateIdentity('birth_date', event.target.value)} /></Field>
         <Field label="CPF"><input className={inputClass} value={draft.identity.cpf} onChange={(event) => updateIdentity('cpf', event.target.value)} /></Field>
         <Field label="Nome social"><input className={inputClass} value={draft.identity.social_name} onChange={(event) => updateIdentity('social_name', event.target.value)} /></Field>
-        <Field label="Telefone"><input className={inputClass} value={draft.identity.phone} onChange={(event) => updateIdentity('phone', event.target.value)} /></Field>
+        <Field label="Telefone"><PhoneInput className="w-full" value={draft.identity.phone} onChange={(phone) => updateIdentity('phone', phone)} /></Field>
         <Field label="RG"><input className={inputClass} value={draft.identity.rg} onChange={(event) => updateIdentity('rg', event.target.value)} /></Field>
         <Field label="Órgão expedidor"><input className={inputClass} value={draft.identity.rg_issuing_authority} onChange={(event) => updateIdentity('rg_issuing_authority', event.target.value)} /></Field>
         <Field label="UF do RG"><input maxLength={2} className={inputClass} value={draft.identity.rg_state} onChange={(event) => updateIdentity('rg_state', event.target.value.toUpperCase())} /></Field>

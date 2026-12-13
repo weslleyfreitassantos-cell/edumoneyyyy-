@@ -42,6 +42,7 @@ import {
   setInstitutionSsoSelectionCookie,
 } from '../../lib/subdomain';
 import { getUserFacingErrorMessage } from '../../lib/userFacingError';
+import { PhoneInput, normalizePhoneInput } from '../../components/PhoneInput';
 import {
   AccountServiceError,
   type AccountInstitutionSummary,
@@ -171,7 +172,7 @@ export default function AccountPage() {
           name: form.name,
           cnpj: form.cnpj || undefined,
           email: form.email || undefined,
-          phone: form.phone || undefined,
+          phone: normalizePhoneInput(form.phone) || undefined,
           address: form.address || undefined,
         });
 
@@ -545,16 +546,10 @@ export default function AccountPage() {
               placeholder="Email"
               className="rounded-lg border border-[#dfe3e8] px-3 py-2 text-sm outline-none focus:border-[#005bbf] focus:ring-2 focus:ring-blue-100"
             />
-            <input
+            <PhoneInput
               aria-label="Telefone"
               value={form.phone}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  phone: event.target.value,
-                }))
-              }
-              placeholder="Telefone"
+              onChange={(phone) => setForm((current) => ({ ...current, phone }))}
               className="rounded-lg border border-[#dfe3e8] px-3 py-2 text-sm outline-none focus:border-[#005bbf] focus:ring-2 focus:ring-blue-100"
             />
             <input
