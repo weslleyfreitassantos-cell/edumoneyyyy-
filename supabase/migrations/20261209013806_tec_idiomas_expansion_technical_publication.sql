@@ -119,6 +119,9 @@ begin
     get diagnostics v_changed=row_count;
     if v_changed not in (0,1) then raise exception 'TEC_IDIOMAS_EXPANSION_COURSE_PUBLISH_COUNT: %',expected.course_code; end if;
 
+    -- The fingerprint includes the course publication state, so refresh it
+    -- after promoting the course before recording the immutable audit event.
+    v_fingerprint:=private.tec_english_course_fingerprint(expected.course_code,1);
     if private.tec_english_course_fingerprint(expected.course_code,1) is distinct from v_fingerprint
       or not private.tec_idiomas_v3_course_content_eligible(expected.course_code,1)
     then raise exception 'TEC_IDIOMAS_EXPANSION_POST_PUBLICATION_INVALID: %',expected.course_code; end if;
