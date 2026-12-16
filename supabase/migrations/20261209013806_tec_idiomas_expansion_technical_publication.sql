@@ -25,11 +25,20 @@ begin
     ('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER',20,82,402)
   ) v(course_code,unit_count,lesson_count,exercise_count)
   loop
+    -- CI and older installations can contain only part of the expansion
+    -- catalog. Process every eligible course that exists and leave absent
+    -- tracks for the migration to handle when their catalog is installed.
+    if not exists (
+      select 1 from public.tec_english_courses c
+       where c.course_code=expected.course_code and c.content_version=1
+         and not c.is_test_fixture and c.publication_status in ('STAGING','PUBLISHED')
+    ) then
+      continue;
+    end if;
     perform 1 from public.tec_english_courses c
       where c.course_code=expected.course_code and c.content_version=1
         and not c.is_test_fixture and c.publication_status in ('STAGING','PUBLISHED')
       for update;
-    if not found then raise exception 'TEC_IDIOMAS_EXPANSION_COURSE_NOT_FOUND_OR_INVALID: %',expected.course_code; end if;
     -- These tracks are introduced by the canonical Dec-2026 seed. The older
     -- V8 audit event is intentionally absent when that catalog was incomplete;
     -- the current manifest and full content eligibility are the authoritative
