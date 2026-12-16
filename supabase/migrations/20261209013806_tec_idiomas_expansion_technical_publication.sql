@@ -83,7 +83,7 @@ begin
             and e.publication_status<>'PUBLISHED') then
         insert into private.tec_english_technical_publication_events(course_code,content_version,content_fingerprint,source_migration,publication_kind)
           values(expected.course_code,1,v_fingerprint,'20261209013806','TECHNICAL_CATALOG')
-          on conflict (course_code,content_version,source_migration) do nothing;
+          on conflict do nothing;
         continue;
       end if;
     elsif (v_staged_units,v_staged_lessons,v_staged_exercises) is distinct from
