@@ -1,7 +1,9 @@
 import {
   useMemo,
+  useEffect,
   useState,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useLocation } from 'react-router-dom';
 
@@ -16,6 +18,12 @@ import { useCurrentInstitution } from '../hooks/useCurrentInstitution';
 import { useGuardianDashboard } from '../hooks/useGuardianDashboard';
 import { useAudienceAnnouncements } from '../hooks/useAnnouncements';
 import { useGuardianRegistrationCompletion } from '../hooks/useRegistrationCompletion';
+import { attendanceKeys } from '../hooks/useAttendance';
+import { gradeKeys } from '../hooks/useGrades';
+import { academicKeys } from '../hooks/useAcademicTermClosing';
+import { attendanceService } from '../services/attendanceService';
+import { gradeService } from '../services/gradeService';
+import { reportCardService } from '../services/reportCardService';
 
 import type { GuardianStudentDashboard } from '../services/guardianDashboardService';
 import { getUserFacingErrorMessage } from '../lib/userFacingError';
@@ -205,6 +213,7 @@ function GuardianAcademicResultsView({
 export default function ParentDashboard() {
   const { profile } = useAuth();
   const location = useLocation();
+  const dashboardQueryClient = useQueryClient();
 
   const institutionQuery =
     useCurrentInstitution(profile?.id);
@@ -249,6 +258,38 @@ export default function ParentDashboard() {
       students[0]
     );
   }, [selectedStudentId, students]);
+
+  // Warm the three academic routes while the guardian is still viewing the
+  // dashboard. This removes the first-click wait without blocking the shell.
+  useEffect(() => {
+    if (!institutionQuery.data || !selectedStudent) return;
+
+    const studentId = selectedStudent.student.student.id;
+    const warmAcademicRoutes = () => {
+      void Promise.all([
+        dashboardQueryClient.prefetchQuery({
+          queryKey: attendanceKeys.studentSummary(institutionQuery.data, studentId),
+          queryFn: () => attendanceService.getStudentAttendanceSummary(institutionQuery.data, studentId),
+          staleTime: 1000 * 60 * 5,
+        }),
+        dashboardQueryClient.prefetchQuery({
+          queryKey: gradeKeys.studentSummary(institutionQuery.data, studentId),
+          queryFn: () => gradeService.getStudentGradeSummary(institutionQuery.data, studentId),
+          staleTime: 1000 * 60 * 5,
+        }),
+        dashboardQueryClient.prefetchQuery({
+          queryKey: academicKeys.guardianReportCards(institutionQuery.data, [studentId]),
+          queryFn: () => reportCardService.getGuardianReportCards(institutionQuery.data, [studentId]),
+          staleTime: 1000 * 60 * 5,
+        }),
+      ]).catch(() => undefined);
+    };
+
+    const warmupTimer = window.setTimeout(warmAcademicRoutes, 250);
+    return () => {
+      window.clearTimeout(warmupTimer);
+    };
+  }, [institutionQuery.data, selectedStudent]);
 
   if (
     institutionQuery.isLoading ||
