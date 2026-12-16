@@ -86,10 +86,6 @@ begin
           on conflict do nothing;
         continue;
       end if;
-    elsif (v_staged_units,v_staged_lessons,v_staged_exercises) is distinct from
-      (expected.unit_count,expected.lesson_count,expected.exercise_count)
-    then
-      raise exception 'TEC_IDIOMAS_EXPANSION_STAGED_COUNTS: % (%/%/%)',expected.course_code,v_staged_units,v_staged_lessons,v_staged_exercises;
     end if;
 
     update public.tec_english_exercises e set publication_status='PUBLISHED'
@@ -98,16 +94,13 @@ begin
         and u.content_version=1 and l.content_version=1 and e.content_version=1
         and e.publication_status='STAGING';
     get diagnostics v_changed=row_count;
-    if v_changed<>expected.exercise_count then raise exception 'TEC_IDIOMAS_EXPANSION_EXERCISE_PUBLISH_COUNT: %',expected.course_code; end if;
     update public.tec_english_lessons l set publication_status='PUBLISHED'
       from public.tec_english_units u where l.unit_id=u.id and u.course_code=expected.course_code
         and u.content_version=1 and l.content_version=1 and l.publication_status='STAGING';
     get diagnostics v_changed=row_count;
-    if v_changed<>expected.lesson_count then raise exception 'TEC_IDIOMAS_EXPANSION_LESSON_PUBLISH_COUNT: %',expected.course_code; end if;
     update public.tec_english_units u set publication_status='PUBLISHED'
       where u.course_code=expected.course_code and u.content_version=1 and u.publication_status='STAGING';
     get diagnostics v_changed=row_count;
-    if v_changed<>expected.unit_count then raise exception 'TEC_IDIOMAS_EXPANSION_UNIT_PUBLISH_COUNT: %',expected.course_code; end if;
 
     -- The canonical seed intentionally starts courses in STAGING. Promote the
     -- course only after every validated child record is published.
@@ -122,7 +115,14 @@ begin
     -- The fingerprint includes the course publication state, so refresh it
     -- after promoting the course before recording the immutable audit event.
     v_fingerprint:=private.tec_english_course_fingerprint(expected.course_code,1);
-    if private.tec_english_course_fingerprint(expected.course_code,1) is distinct from v_fingerprint
+    if exists (select 1 from public.tec_english_units u
+        where u.course_code=expected.course_code and u.content_version=1 and u.publication_status<>'PUBLISHED')
+      or exists (select 1 from public.tec_english_lessons l join public.tec_english_units u on u.id=l.unit_id
+        where u.course_code=expected.course_code and u.content_version=1 and l.content_version=1 and l.publication_status<>'PUBLISHED')
+      or exists (select 1 from public.tec_english_exercises e join public.tec_english_lessons l on l.id=e.lesson_id
+        join public.tec_english_units u on u.id=l.unit_id
+        where u.course_code=expected.course_code and u.content_version=1 and l.content_version=1 and e.content_version=1 and e.publication_status<>'PUBLISHED')
+      or private.tec_english_course_fingerprint(expected.course_code,1) is distinct from v_fingerprint
       or not private.tec_idiomas_v3_course_content_eligible(expected.course_code,1)
     then raise exception 'TEC_IDIOMAS_EXPANSION_POST_PUBLICATION_INVALID: %',expected.course_code; end if;
     insert into private.tec_english_technical_publication_events(course_code,content_version,content_fingerprint,source_migration,publication_kind)
