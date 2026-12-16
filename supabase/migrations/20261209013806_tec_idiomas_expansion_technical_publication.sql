@@ -15,12 +15,14 @@ declare
   v_changed integer;
 begin
   for expected in select * from (values
-    ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION',17,68,476),
-    ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',17,68,340),
-    ('TEC_SPANISH_FOUNDATIONS_V1',17,66,462),
-    ('TEC_SPANISH_FOUNDATIONS_V2_BEGINNER',16,66,330),
-    ('TEC_KOREAN_FOUNDATIONS_V1',17,66,462),
-    ('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER',16,66,330)
+    -- V8 was intentionally skipped for this fresh catalog, so all existing
+    -- and expanded records are still STAGING at this point.
+    ('TEC_ENGLISH_FOUNDATIONS_V2_EXPANSION',21,84,588),
+    ('TEC_ENGLISH_FOUNDATIONS_V4_BEGINNER',21,84,416),
+    ('TEC_SPANISH_FOUNDATIONS_V1',19,74,518),
+    ('TEC_SPANISH_FOUNDATIONS_V2_BEGINNER',20,82,406),
+    ('TEC_KOREAN_FOUNDATIONS_V1',19,74,518),
+    ('TEC_KOREAN_FOUNDATIONS_V2_BEGINNER',20,82,402)
   ) v(course_code,unit_count,lesson_count,exercise_count)
   loop
     perform 1 from public.tec_english_courses c
