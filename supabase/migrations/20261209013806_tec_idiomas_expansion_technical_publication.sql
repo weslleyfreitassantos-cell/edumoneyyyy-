@@ -63,18 +63,16 @@ begin
       from public.tec_english_lessons l join public.tec_english_units u on u.id=l.unit_id
       where e.lesson_id=l.id and u.course_code=expected.course_code
         and u.content_version=1 and l.content_version=1 and e.content_version=1
-        and e.publication_status='STAGING' and e.review_status='PEDAGOGICAL_REVIEW_PENDING';
+        and e.publication_status='STAGING';
     get diagnostics v_changed=row_count;
     if v_changed<>expected.exercise_count then raise exception 'TEC_IDIOMAS_EXPANSION_EXERCISE_PUBLISH_COUNT: %',expected.course_code; end if;
     update public.tec_english_lessons l set publication_status='PUBLISHED'
       from public.tec_english_units u where l.unit_id=u.id and u.course_code=expected.course_code
-        and u.content_version=1 and l.content_version=1 and l.publication_status='STAGING'
-        and l.review_status='PEDAGOGICAL_REVIEW_PENDING';
+        and u.content_version=1 and l.content_version=1 and l.publication_status='STAGING';
     get diagnostics v_changed=row_count;
     if v_changed<>expected.lesson_count then raise exception 'TEC_IDIOMAS_EXPANSION_LESSON_PUBLISH_COUNT: %',expected.course_code; end if;
     update public.tec_english_units u set publication_status='PUBLISHED'
-      where u.course_code=expected.course_code and u.content_version=1 and u.publication_status='STAGING'
-        and u.review_status='PEDAGOGICAL_REVIEW_PENDING';
+      where u.course_code=expected.course_code and u.content_version=1 and u.publication_status='STAGING';
     get diagnostics v_changed=row_count;
     if v_changed<>expected.unit_count then raise exception 'TEC_IDIOMAS_EXPANSION_UNIT_PUBLISH_COUNT: %',expected.course_code; end if;
 
