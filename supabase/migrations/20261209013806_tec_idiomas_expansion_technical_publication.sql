@@ -25,9 +25,9 @@ begin
   loop
     perform 1 from public.tec_english_courses c
       where c.course_code=expected.course_code and c.content_version=1
-        and not c.is_test_fixture and c.publication_status='PUBLISHED'
+        and not c.is_test_fixture and c.publication_status in ('STAGING','PUBLISHED')
       for update;
-    if not found then raise exception 'TEC_IDIOMAS_EXPANSION_COURSE_NOT_PUBLISHED: %',expected.course_code; end if;
+    if not found then raise exception 'TEC_IDIOMAS_EXPANSION_COURSE_NOT_FOUND_OR_INVALID: %',expected.course_code; end if;
     if not private.tec_idiomas_v8_course_fingerprint_valid(expected.course_code,1)
       or not private.tec_idiomas_v3_course_content_eligible(expected.course_code,1)
       or not private.tec_idiomas_v4_manifest_matches(expected.course_code,1)
@@ -72,6 +72,16 @@ begin
         and u.review_status='PEDAGOGICAL_REVIEW_PENDING';
     get diagnostics v_changed=row_count;
     if v_changed<>expected.unit_count then raise exception 'TEC_IDIOMAS_EXPANSION_UNIT_PUBLISH_COUNT: %',expected.course_code; end if;
+
+    -- The canonical seed intentionally starts courses in STAGING. Promote the
+    -- course only after every validated child record is published.
+    update public.tec_english_courses
+       set publication_status='PUBLISHED'
+     where course_code=expected.course_code
+       and content_version=1
+       and publication_status='STAGING';
+    get diagnostics v_changed=row_count;
+    if v_changed not in (0,1) then raise exception 'TEC_IDIOMAS_EXPANSION_COURSE_PUBLISH_COUNT: %',expected.course_code; end if;
 
     if private.tec_english_course_fingerprint(expected.course_code,1) is distinct from v_fingerprint
       or not private.tec_idiomas_v3_course_content_eligible(expected.course_code,1)
