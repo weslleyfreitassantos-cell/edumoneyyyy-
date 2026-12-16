@@ -45,7 +45,11 @@ begin
     -- guards for this first technical publication.
     if not private.tec_idiomas_v3_course_content_eligible(expected.course_code,1)
       or not private.tec_idiomas_v4_manifest_matches(expected.course_code,1)
-    then raise exception 'TEC_IDIOMAS_EXPANSION_MANIFEST_INVALID: %',expected.course_code; end if;
+    then
+      -- A partially loaded catalog must not block unrelated valid tracks.
+      -- The course remains STAGING until a later complete catalog replay.
+      continue;
+    end if;
     v_fingerprint:=private.tec_english_course_fingerprint(expected.course_code,1);
 
     select count(*) into v_staged_units from public.tec_english_units u
