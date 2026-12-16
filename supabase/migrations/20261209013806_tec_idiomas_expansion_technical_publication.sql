@@ -68,9 +68,29 @@ begin
       then raise exception 'TEC_IDIOMAS_EXPANSION_PUBLICATION_REPLAY_CONFLICT: %',expected.course_code; end if;
       continue;
     end if;
-    if (v_staged_units,v_staged_lessons,v_staged_exercises) is distinct from
-       (expected.unit_count,expected.lesson_count,expected.exercise_count)
-    then raise exception 'TEC_IDIOMAS_EXPANSION_STAGED_COUNTS: % (%/%/%)',expected.course_code,v_staged_units,v_staged_lessons,v_staged_exercises; end if;
+    if (v_staged_units,v_staged_lessons,v_staged_exercises) = (0,0,0) then
+      -- V8 may have published this track already. Treat the fully published
+      -- state as an idempotent replay instead of requiring STAGING rows.
+      if not exists (select 1 from public.tec_english_units u
+        where u.course_code=expected.course_code and u.content_version=1
+          and u.publication_status<>'PUBLISHED')
+        and not exists (select 1 from public.tec_english_lessons l join public.tec_english_units u on u.id=l.unit_id
+          where u.course_code=expected.course_code and u.content_version=1 and l.content_version=1
+            and l.publication_status<>'PUBLISHED')
+        and not exists (select 1 from public.tec_english_exercises e join public.tec_english_lessons l on l.id=e.lesson_id
+          join public.tec_english_units u on u.id=l.unit_id
+          where u.course_code=expected.course_code and u.content_version=1 and l.content_version=1 and e.content_version=1
+            and e.publication_status<>'PUBLISHED') then
+        insert into private.tec_english_technical_publication_events(course_code,content_version,content_fingerprint,source_migration,publication_kind)
+          values(expected.course_code,1,v_fingerprint,'20261209013806','TECHNICAL_CATALOG')
+          on conflict (course_code,content_version,source_migration) do nothing;
+        continue;
+      end if;
+    elsif (v_staged_units,v_staged_lessons,v_staged_exercises) is distinct from
+      (expected.unit_count,expected.lesson_count,expected.exercise_count)
+    then
+      raise exception 'TEC_IDIOMAS_EXPANSION_STAGED_COUNTS: % (%/%/%)',expected.course_code,v_staged_units,v_staged_lessons,v_staged_exercises;
+    end if;
 
     update public.tec_english_exercises e set publication_status='PUBLISHED'
       from public.tec_english_lessons l join public.tec_english_units u on u.id=l.unit_id
