@@ -259,14 +259,17 @@ export default function ParentDashboard() {
     );
   }, [selectedStudentId, students]);
 
-  // Warm the three academic routes while the guardian is still viewing the
-  // dashboard. This removes the first-click wait without blocking the shell.
+  // Warm academic routes for every dependent while the guardian is still
+  // viewing the dashboard. The dependent selector must not be the first place
+  // that starts the academic requests, especially after a hard refresh.
   useEffect(() => {
-    if (!institutionQuery.data || !selectedStudent) return;
+    if (!institutionQuery.data || students.length === 0) return;
 
-    const studentId = selectedStudent.student.student.id;
+    const studentIds = [...new Set(
+      students.map((item) => item.student.student.id),
+    )];
     const warmAcademicRoutes = () => {
-      void Promise.all([
+      void Promise.all(studentIds.flatMap((studentId) => [
         dashboardQueryClient.prefetchQuery({
           queryKey: attendanceKeys.studentSummary(institutionQuery.data, studentId),
           queryFn: () => attendanceService.getStudentAttendanceSummary(institutionQuery.data, studentId),
@@ -282,14 +285,11 @@ export default function ParentDashboard() {
           queryFn: () => reportCardService.getGuardianReportCards(institutionQuery.data, [studentId]),
           staleTime: 1000 * 60 * 5,
         }),
-      ]).catch(() => undefined);
+      ])).catch(() => undefined);
     };
 
-    const warmupTimer = window.setTimeout(warmAcademicRoutes, 250);
-    return () => {
-      window.clearTimeout(warmupTimer);
-    };
-  }, [institutionQuery.data, selectedStudent]);
+    warmAcademicRoutes();
+  }, [dashboardQueryClient, institutionQuery.data, students]);
 
   if (
     institutionQuery.isLoading ||

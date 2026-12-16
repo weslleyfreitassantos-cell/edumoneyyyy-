@@ -439,7 +439,8 @@ export function useGuardianReportCards(
       );
     },
     enabled: Boolean(institutionId && normalizedStudentIds.length > 0),
-    staleTime: 1000 * 60,
+    staleTime: 1000 * 60 * 5,
+    refetchOnMount: false,
     retry: 1,
     retryDelay: 300,
   });
