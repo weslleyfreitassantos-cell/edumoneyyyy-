@@ -190,7 +190,9 @@ function GuardianAcademicResultsView({
       {selectedStudent && section === 'report-card' && (
         <GuardianReportCard
           institutionId={institutionId}
-          studentIds={students.map((item) => item.student.student.id)}
+          // The page renders one dependent at a time. Fetching every dependent
+          // made one malformed or unauthorized record break the whole report.
+          studentIds={[selectedStudent.student.student.id]}
           selectedStudentId={selectedStudent.student.student.id}
           studentName={selectedName}
           className={selectedStudent.student.activeEnrollment?.class_name}
