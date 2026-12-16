@@ -285,10 +285,7 @@ export default function ParentDashboard() {
       ]).catch(() => undefined);
     };
 
-    const warmupTimer = window.setTimeout(warmAcademicRoutes, 250);
-    return () => {
-      window.clearTimeout(warmupTimer);
-    };
+    warmAcademicRoutes();
   }, [institutionQuery.data, selectedStudent]);
 
   if (
