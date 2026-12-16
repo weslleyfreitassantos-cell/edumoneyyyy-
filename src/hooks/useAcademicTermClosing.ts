@@ -415,10 +415,12 @@ export function useGuardianReportCards(
   institutionId: string | undefined,
   studentIds: string[],
 ) {
+  const normalizedStudentIds = [...new Set(studentIds)].sort();
+
   return useQuery<StudentReportCard[]>({
     queryKey: academicKeys.guardianReportCards(
       institutionId,
-      studentIds,
+      normalizedStudentIds,
     ),
     queryFn: () => {
       if (!institutionId) {
@@ -427,17 +429,18 @@ export function useGuardianReportCards(
         );
       }
       
-      if (studentIds.length === 0) {
+      if (normalizedStudentIds.length === 0) {
         return [];
       }
 
       return reportCardService.getGuardianReportCards(
         institutionId,
-        studentIds,
+        normalizedStudentIds,
       );
     },
-    enabled: Boolean(institutionId && studentIds.length > 0),
+    enabled: Boolean(institutionId && normalizedStudentIds.length > 0),
     staleTime: 1000 * 60,
-    retry: false,
+    retry: 1,
+    retryDelay: 300,
   });
 }
