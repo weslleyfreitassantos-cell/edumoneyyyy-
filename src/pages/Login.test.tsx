@@ -40,6 +40,9 @@ const brandingMock = vi.hoisted(() => ({
   },
   isLoading: false,
   isInitialBrandingLoading: false,
+  isFetchedAfterMount: true,
+  isError: false,
+  hasLiveBranding: true,
 }));
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -64,6 +67,9 @@ vi.mock('../hooks/useBranding', () => ({
     data: brandingMock.data,
     isLoading: brandingMock.isLoading,
     isInitialBrandingLoading: brandingMock.isInitialBrandingLoading,
+    isFetchedAfterMount: brandingMock.isFetchedAfterMount,
+    isError: brandingMock.isError,
+    hasLiveBranding: brandingMock.hasLiveBranding,
   }),
 }));
 
@@ -107,6 +113,9 @@ describe('Login', () => {
     brandingMock.data = null;
     brandingMock.isLoading = false;
     brandingMock.isInitialBrandingLoading = false;
+    brandingMock.hasLiveBranding = true;
+    brandingMock.isError = false;
+    brandingMock.isFetchedAfterMount = true;
   });
 
   afterEach(() => {
@@ -192,10 +201,24 @@ describe('Login', () => {
     const loginShell = container.firstElementChild;
 
     expect(loginShell?.getAttribute('style')).toContain(
-      'background-image: url("https://cdn.example.com/background.jpg?v=1"), url("/media/ff2-optimized.webp")',
+      'background-image: url("https://cdn.example.com/background.jpg?v=1")',
     );
     expect(loginShell?.getAttribute('style')).toContain('background-size: cover');
     expect(loginShell?.getAttribute('style')).toContain('background-position: center');
+  });
+
+  it('nao exibe o fundo antigo da escola antes da resposta atual', () => {
+    brandingMock.data = {
+      scope: 'INSTITUTION', displayName: 'Colégio Azul', logoUrl: null, faviconUrl: null,
+      loginBackgroundUrl: 'https://cdn.example.com/old.jpg',
+      primaryColor: '#112233', secondaryColor: '#445566',
+    };
+    brandingMock.hasLiveBranding = false;
+    const { container } = renderLogin();
+    const style = container.firstElementChild?.getAttribute('style') ?? '';
+    expect(style).not.toContain('old.jpg');
+    expect(style).not.toContain('ff2-optimized');
+    expect(screen.getByLabelText(/E-mail institucional/i)).toBeTruthy();
   });
 
   it('mantem o login utilizavel enquanto o branding inicial carrega', () => {

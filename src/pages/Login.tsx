@@ -154,10 +154,8 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
       heroVariant="default"
       layoutVariant="login"
       showBrand={false}
-      // Keep the login shell visible while public branding resolves. The
-      // configured institution background replaces the fallback as soon as
-      // the response arrives, avoiding a blank generic splash on cold visits.
-      backgroundLoading={false}
+      backgroundLoading={!brandingQuery.hasLiveBranding ||
+        (branding.scope !== 'GLOBAL' && !branding.loginBackgroundUrl)}
       backgroundImageUrl={branding.loginBackgroundUrl}
       footer={footerContent}
     >

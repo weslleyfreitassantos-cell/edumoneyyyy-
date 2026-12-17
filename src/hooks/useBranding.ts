@@ -39,6 +39,7 @@ function getWindowHostname(): string {
 const publicBrandingCachePrefix = 'tecescola:public-branding:';
 const publicBrandingCacheVersion = 2;
 export const PUBLIC_BRANDING_STALE_TIME = 60_000;
+const livePublicBrandings = new WeakSet<PublicBranding>();
 
 function getPublicBrandingCacheKey(hostname: string): string {
   return `${publicBrandingCachePrefix}${normalizeHostnameValue(hostname || 'unknown')}`;
@@ -326,11 +327,8 @@ export async function preloadPublicBrandingAssets(
       normalizedBranding.faviconUrl,
       fallbackBranding?.faviconUrl,
     ),
-    loginBackgroundUrl: keepLoadedAsset(
-      'loginBackground',
-      normalizedBranding.loginBackgroundUrl,
-      fallbackBranding?.loginBackgroundUrl,
-    ),
+    // Never substitute an older login background for the current configuration.
+    loginBackgroundUrl: keepLoadedAsset('loginBackground', normalizedBranding.loginBackgroundUrl, null),
   };
 }
 
@@ -587,6 +585,7 @@ export function useResolvedBranding(
           previousBranding,
         );
         persistPublicBranding(normalizedHostname, readyBranding);
+        livePublicBrandings.add(readyBranding);
         return readyBranding;
       }
 
@@ -594,10 +593,12 @@ export function useResolvedBranding(
       // logo URL. Render it immediately instead of waiting for image.decode().
       // The browser can paint the logo while the other assets are prepared.
       persistPublicBranding(normalizedHostname, branding);
+      livePublicBrandings.add(branding);
 
       // Prepare favicon and background without delaying the first paint.
       void preloadPublicBrandingAssets(branding, branding).then(
         (readyBranding) => {
+          livePublicBrandings.add(readyBranding);
           persistPublicBranding(normalizedHostname, readyBranding);
           queryClient.setQueryData(publicQueryKey, readyBranding);
           if (getWindowHostname() === normalizedHostname) {
@@ -618,6 +619,7 @@ export function useResolvedBranding(
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
+    structuralSharing: false,
   });
 
   useEffect(() => {
@@ -664,6 +666,7 @@ export function useResolvedBranding(
   // pending or failed. Only the first load should block the application.
   return {
     ...query,
+    hasLiveBranding: Boolean(query.data && livePublicBrandings.has(query.data)),
     isInitialBrandingLoading:
       !persistedAssetsReady || (query.isLoading && !query.data),
   };
