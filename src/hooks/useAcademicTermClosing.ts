@@ -441,7 +441,10 @@ export function useGuardianReportCards(
     enabled: Boolean(institutionId && normalizedStudentIds.length > 0),
     staleTime: 1000 * 60 * 5,
     refetchOnMount: false,
-    retry: 1,
+    retry: (failureCount, error) =>
+      failureCount < 1 &&
+      !(typeof error === 'object' && error !== null && 'code' in error && error.code === 'REPORT_CARD_TIMEOUT') &&
+      isRetryableReportCardError(error),
     retryDelay: 300,
   });
 }

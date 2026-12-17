@@ -1,9 +1,7 @@
 import {
   useMemo,
-  useEffect,
   useState,
 } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useLocation } from 'react-router-dom';
 
@@ -18,12 +16,6 @@ import { useCurrentInstitution } from '../hooks/useCurrentInstitution';
 import { useGuardianDashboard } from '../hooks/useGuardianDashboard';
 import { useAudienceAnnouncements } from '../hooks/useAnnouncements';
 import { useGuardianRegistrationCompletion } from '../hooks/useRegistrationCompletion';
-import { attendanceKeys } from '../hooks/useAttendance';
-import { gradeKeys } from '../hooks/useGrades';
-import { academicKeys } from '../hooks/useAcademicTermClosing';
-import { attendanceService } from '../services/attendanceService';
-import { gradeService } from '../services/gradeService';
-import { reportCardService } from '../services/reportCardService';
 
 import type { GuardianStudentDashboard } from '../services/guardianDashboardService';
 import { getUserFacingErrorMessage } from '../lib/userFacingError';
@@ -213,7 +205,6 @@ function GuardianAcademicResultsView({
 export default function ParentDashboard() {
   const { profile } = useAuth();
   const location = useLocation();
-  const dashboardQueryClient = useQueryClient();
 
   const institutionQuery =
     useCurrentInstitution(profile?.id);
@@ -258,38 +249,6 @@ export default function ParentDashboard() {
       students[0]
     );
   }, [selectedStudentId, students]);
-
-  // Warm academic routes for every dependent while the guardian is still
-  // viewing the dashboard. The dependent selector must not be the first place
-  // that starts the academic requests, especially after a hard refresh.
-  useEffect(() => {
-    if (!institutionQuery.data || students.length === 0) return;
-
-    const studentIds = [...new Set(
-      students.map((item) => item.student.student.id),
-    )];
-    const warmAcademicRoutes = () => {
-      void Promise.all(studentIds.flatMap((studentId) => [
-        dashboardQueryClient.prefetchQuery({
-          queryKey: attendanceKeys.studentSummary(institutionQuery.data, studentId),
-          queryFn: () => attendanceService.getStudentAttendanceSummary(institutionQuery.data, studentId),
-          staleTime: 1000 * 60 * 5,
-        }),
-        dashboardQueryClient.prefetchQuery({
-          queryKey: gradeKeys.studentSummary(institutionQuery.data, studentId),
-          queryFn: () => gradeService.getStudentGradeSummary(institutionQuery.data, studentId),
-          staleTime: 1000 * 60 * 5,
-        }),
-        dashboardQueryClient.prefetchQuery({
-          queryKey: academicKeys.guardianReportCards(institutionQuery.data, [studentId]),
-          queryFn: () => reportCardService.getGuardianReportCards(institutionQuery.data, [studentId]),
-          staleTime: 1000 * 60 * 5,
-        }),
-      ])).catch(() => undefined);
-    };
-
-    warmAcademicRoutes();
-  }, [dashboardQueryClient, institutionQuery.data, students]);
 
   if (
     institutionQuery.isLoading ||
