@@ -204,6 +204,23 @@ afterEach(() => {
 });
 
 describe('AuthProfileActionsContext', () => {
+  it('preserva a foto ao sincronizar novamente a mesma sessão', async () => {
+    const profile = {
+      id: 'user-1', full_name: 'Ana Silva', email: 'ana@example.com', role: 'ADMIN',
+      platform_role: 'USER', avatar_url: 'user-1/avatar.webp', active: true,
+    };
+    mockAuthQueries({ profile });
+    vi.mocked(resolveCurrentProfileAvatar).mockResolvedValue('https://signed.example/initial');
+    renderAuthProvider(<ProfileProbe />);
+    await screen.findByText('https://signed.example/initial');
+
+    mockAuthQueries({ profile: { ...profile, full_name: 'Ana Atualizada' } });
+    const onChange = vi.mocked(supabase.auth.onAuthStateChange).mock.calls[0][0];
+    onChange('TOKEN_REFRESHED', { user: authUser } as never);
+    await screen.findByText('Ana Atualizada');
+    expect(screen.getByTestId('avatar-url').textContent).toBe('https://signed.example/initial');
+  });
+
   it('shows the verified profile without waiting for avatar storage', async () => {
     vi.mocked(resolveCurrentProfileAvatar).mockReturnValue(new Promise(() => {}));
     mockAuthQueries({ profile: {

@@ -329,7 +329,13 @@ export function AuthProvider({
           mountedRef.current &&
           syncVersionRef.current === syncVersion
         ) {
-          setProfileState(nextProfile);
+          const previous = profileRef.current;
+          setProfileState({
+            ...nextProfile,
+            avatar_url: previous?.id === nextProfile.id &&
+              previous.avatar_path === nextProfile.avatar_path && nextProfile.avatar_path
+              ? previous.avatar_url : nextProfile.avatar_url,
+          });
         }
       } catch (error) {
         console.error('Erro ao carregar perfil:', error);
@@ -449,8 +455,7 @@ export function AuthProvider({
     let timerId: number | null = null;
 
     const refreshAvatar = async (): Promise<void> => {
-      const currentAvatarUrl = profileRef.current?.avatar_url ?? null;
-      let nextAvatarUrl = currentAvatarUrl;
+      let nextAvatarUrl: string | null = null;
 
       try {
         nextAvatarUrl = await resolveCurrentProfileAvatar(
@@ -469,7 +474,7 @@ export function AuthProvider({
 
       if (
         latestProfile?.id === userId &&
-        latestProfile.avatar_path === avatarPath
+        latestProfile.avatar_path === avatarPath && nextAvatarUrl
       ) {
         setProfileState({
           ...latestProfile,
@@ -479,7 +484,7 @@ export function AuthProvider({
 
       timerId = window.setTimeout(
         () => void refreshAvatar(),
-        PROFILE_AVATAR_REFRESH_DELAY_MS,
+        nextAvatarUrl ? PROFILE_AVATAR_REFRESH_DELAY_MS : 30_000,
       );
     };
 
