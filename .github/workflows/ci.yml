@@ -862,6 +862,9 @@ jobs:
             echo "VITE_SUPABASE_PUBLISHABLE_KEY=$(value_for ANON_KEY)"
           } >> "$GITHUB_ENV"
 
+      - name: Validar isolamento de avaliações e boletins por responsável
+        run: npx vitest run supabase/tests/academicResultsFlow.local.test.ts
+
       - name: Testes dinâmicos de segurança e RPCs adaptativos
         run: npx vitest run supabase/tests/adaptiveLearningEngine.local.test.ts supabase/tests/guidedStudyV11.local.test.ts supabase/tests/timetableManualEditor.local.test.ts supabase/tests/directorPanorama.local.test.ts supabase/tests/inventoryManagement.local.test.ts supabase/tests/psychologyWorkflows.local.test.ts supabase/tests/financeV2.local.test.ts supabase/tests/tecQuizLive.local.test.ts supabase/tests/tecIdiomasStudentAccess.local.test.ts
 

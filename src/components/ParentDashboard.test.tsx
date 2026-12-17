@@ -164,6 +164,23 @@ afterEach(() => {
 });
 
 describe('ParentDashboard', () => {
+  it.each(['/dashboard', '/guardian/grades?student=student-2', '/guardian/report-card?student=student-2'])(
+    'não antecipa consultas de outros dependentes ou telas em %s',
+    (path) => {
+      const prefetch = vi.spyOn(QueryClient.prototype, 'prefetchQuery');
+      try {
+        render(
+          <MemoryRouter initialEntries={[path]}>
+            <ParentDashboard />
+          </MemoryRouter>,
+        );
+        expect(prefetch).not.toHaveBeenCalled();
+      } finally {
+        prefetch.mockRestore();
+      }
+    },
+  );
+
   it('mostra carregamento acessível enquanto os vínculos chegam', () => {
     vi.mocked(useGuardianDashboard).mockReturnValue({
       data: undefined,

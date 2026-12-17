@@ -226,6 +226,7 @@ export function useStudentGradeSummary(
     enabled: Boolean(institutionId && studentId),
     staleTime: 1000 * 60 * 5,
     refetchOnMount: false,
+    retry: false,
   });
 }
 

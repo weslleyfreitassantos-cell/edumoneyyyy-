@@ -33,6 +33,7 @@ interface MockQuery {
   order: ReturnType<typeof vi.fn>;
   limit: ReturnType<typeof vi.fn>;
   range: ReturnType<typeof vi.fn>;
+  abortSignal: ReturnType<typeof vi.fn>;
   then: Promise<unknown>['then'];
 }
 
@@ -48,6 +49,7 @@ function createQuery(response: unknown): MockQuery {
   query.order = vi.fn(() => query);
   query.limit = vi.fn(() => query);
   query.range = vi.fn(() => query);
+  query.abortSignal = vi.fn(() => query);
   query.then = (
     resolve,
     reject,
@@ -59,6 +61,22 @@ function createQuery(response: unknown): MockQuery {
 describe('gradeService', () => {
   beforeEach(() => {
     vi.mocked(supabase.from).mockReset();
+  });
+
+  it('cancela leituras de notas que excedem o limite', async () => {
+    vi.useFakeTimers();
+    try {
+      const query = createQuery(new Promise(() => {}));
+      vi.mocked(supabase.from).mockReturnValue(query as never);
+      const result = gradeService.getStudentGradeSummary('institution-1', 'student-1');
+      const rejection = expect(result).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await rejection;
+      expect(query.abortSignal).toHaveBeenCalled();
+      expect(query.abortSignal.mock.calls[0][0].aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('calcula percentual sem assumir escala fixa', () => {

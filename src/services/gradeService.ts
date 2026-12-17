@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import { withAcademicReadTimeout } from '../lib/academicReadTimeout';
 
 export const ASSESSMENT_TYPES = [
   'EXAM',
@@ -1153,6 +1154,7 @@ function compareGradeRecords(
 async function getActiveStudentOfferingIds(
   institutionId: string,
   studentId: string,
+  signal: AbortSignal,
 ): Promise<string[]> {
   const { data: enrollmentData, error: enrollmentError } =
     await supabase
@@ -1169,7 +1171,8 @@ async function getActiveStudentOfferingIds(
       `,
       )
       .eq('student_id', studentId)
-      .eq('active', true);
+      .eq('active', true)
+      .abortSignal(signal);
 
   if (enrollmentError) {
     throw createGradeError(
@@ -1207,7 +1210,8 @@ async function getActiveStudentOfferingIds(
     .from('subject_offerings')
     .select('id, class_id, active')
     .in('class_id', classIds)
-    .eq('active', true);
+    .eq('active', true)
+    .abortSignal(signal);
 
   if (error) {
     throw createGradeError(error, 'GRADE_FORBIDDEN');
@@ -1227,6 +1231,7 @@ async function getActiveStudentOfferingIds(
 async function getAssessmentsForOfferings(
   institutionId: string,
   offeringIds: readonly string[],
+  signal: AbortSignal,
 ): Promise<AssessmentRecord[]> {
   if (offeringIds.length === 0) {
     return [];
@@ -1296,7 +1301,8 @@ async function getAssessmentsForOfferings(
     .order('assessment_date', {
       ascending: false,
     })
-    .limit(500);
+    .limit(500)
+    .abortSignal(signal);
 
   if (error) {
     throw createGradeError(error, 'ASSESSMENT_FORBIDDEN');
@@ -1317,6 +1323,7 @@ async function getAssessmentsForOfferings(
 async function getStudentGrades(
   institutionId: string,
   studentId: string,
+  signal: AbortSignal,
 ): Promise<GradeQueryRow[]> {
   const { data, error } = await supabase
     .from('grades')
@@ -1327,7 +1334,8 @@ async function getStudentGrades(
       ascending: false,
       nullsFirst: false,
     })
-    .limit(500);
+    .limit(500)
+    .abortSignal(signal);
 
   if (error) {
     throw createGradeError(error, 'GRADE_FORBIDDEN');
@@ -2314,25 +2322,28 @@ export const gradeService = {
     institutionId: string,
     studentId: string,
   ): Promise<StudentGradeSummary> {
-    const [offeringIds, grades] = await Promise.all([
-      getActiveStudentOfferingIds(institutionId, studentId),
-      getStudentGrades(institutionId, studentId),
-    ]);
-    const assessments = await getAssessmentsForOfferings(
-      institutionId,
-      offeringIds,
-    );
-    const records = buildStudentGradeRecords(
-      assessments,
-      grades,
-      studentId,
-    );
+    return withAcademicReadTimeout(async (signal) => {
+      const [offeringIds, grades] = await Promise.all([
+        getActiveStudentOfferingIds(institutionId, studentId, signal),
+        getStudentGrades(institutionId, studentId, signal),
+      ]);
+      const assessments = await getAssessmentsForOfferings(
+        institutionId,
+        offeringIds,
+        signal,
+      );
+      const records = buildStudentGradeRecords(
+        assessments,
+        grades,
+        studentId,
+      );
 
-    return {
-      summary: calculateGradeSummary(records),
-      records,
-      recentRecords: records.slice(0, 6),
-    };
+      return {
+        summary: calculateGradeSummary(records),
+        records,
+        recentRecords: records.slice(0, 6),
+      };
+    });
   },
 
   async getInstitutionGradeSummary(
