@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentInstitution } from '../hooks/useCurrentInstitution';
-import { useGuardianDashboard } from '../hooks/useGuardianDashboard';
+import { useGuardianAcademicContexts, useGuardianDashboard } from '../hooks/useGuardianDashboard';
 import { useAudienceAnnouncements } from '../hooks/useAnnouncements';
 import { useGuardianRegistrationCompletion } from '../hooks/useRegistrationCompletion';
 
@@ -29,6 +29,7 @@ vi.mock('../hooks/useCurrentInstitution', () => ({
 
 vi.mock('../hooks/useGuardianDashboard', () => ({
   useGuardianDashboard: vi.fn(),
+  useGuardianAcademicContexts: vi.fn(),
 }));
 
 vi.mock('../hooks/useAnnouncements', () => ({
@@ -146,6 +147,12 @@ beforeEach(() => {
     isError: false,
     error: null,
   } as never);
+  vi.mocked(useGuardianAcademicContexts).mockReturnValue({
+    data: { students },
+    isLoading: false,
+    isError: false,
+    error: null,
+  } as never);
   vi.mocked(useAudienceAnnouncements).mockReturnValue({
     data: [],
     isLoading: false,
@@ -181,8 +188,21 @@ describe('ParentDashboard', () => {
     },
   );
 
+  it.each(['/guardian/attendance', '/guardian/grades', '/guardian/report-card'])(
+    'usa somente o contexto acadêmico ao atualizar %s',
+    (path) => {
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <ParentDashboard />
+        </MemoryRouter>,
+      );
+      expect(useGuardianDashboard).toHaveBeenCalledWith('guardian-1', institutionId, false);
+      expect(useGuardianAcademicContexts).toHaveBeenCalledWith('guardian-1', institutionId, true);
+    },
+  );
+
   it('mostra carregamento acessível enquanto os vínculos chegam', () => {
-    vi.mocked(useGuardianDashboard).mockReturnValue({
+    vi.mocked(useGuardianAcademicContexts).mockReturnValue({
       data: undefined,
       isLoading: true,
       isError: false,
@@ -379,7 +399,7 @@ describe('ParentDashboard', () => {
         },
       },
     ];
-    vi.mocked(useGuardianDashboard).mockReturnValue({
+    vi.mocked(useGuardianAcademicContexts).mockReturnValue({
       data: { students: namedStudents },
       isLoading: false,
       isError: false,

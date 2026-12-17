@@ -259,15 +259,20 @@ export default function AuthenticatedDataPreloader() {
     }
 
     if (effectiveDatabaseRole === 'GUARDIAN') {
-      requests.push(
-        queryClient.fetchQuery({
+      const isGuardianAcademicRoute = [
+        '/guardian/attendance', '/guardian/grades', '/guardian/report-card',
+      ].includes(window.location.pathname);
+      if (!isGuardianAcademicRoute) {
+        requests.push(queryClient.prefetchQuery({
           queryKey: dashboardQueryKey('guardian', profileId, institutionId),
           queryFn: async () => {
             const { guardianDashboardService } = await import('../services/guardianDashboardService');
             return guardianDashboardService.getDashboard(profileId, institutionId);
           },
           staleTime: DASHBOARD_STALE_TIME,
-        }),
+        }));
+      }
+      requests.push(
         queryClient.prefetchQuery({
           queryKey: upcomingCalendarQueryKey(institutionId),
           queryFn: async () => {
