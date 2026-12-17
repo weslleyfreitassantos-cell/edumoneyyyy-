@@ -146,7 +146,11 @@ describe('Login', () => {
     ).toBeDefined();
   });
 
-  it('exibe logo dinamica resolvida por hostname quando disponivel e nome abaixo', () => {
+  it('exibe logo dinamica resolvida por hostname quando disponivel e nome abaixo', async () => {
+    vi.stubGlobal('Image', class {
+      onload: (() => void) | null = null;
+      set src(_value: string) { queueMicrotask(() => this.onload?.()); }
+    });
     brandingMock.data = {
       scope: 'ACCOUNT',
       displayName: 'Colegio Azul',
@@ -158,7 +162,7 @@ describe('Login', () => {
 
     renderLogin();
 
-    const logo = screen.getByRole('img', {
+    const logo = await screen.findByRole('img', {
       name: /Logo de Colegio Azul/i,
     });
 
@@ -171,7 +175,11 @@ describe('Login', () => {
     expect(names.length).toBeGreaterThan(0);
   });
 
-  it('mantem fallback neutro sem logo e sem marca fixa', () => {
+  it('mantem fallback neutro sem logo e sem marca fixa', async () => {
+    vi.stubGlobal('Image', class {
+      onload: (() => void) | null = null;
+      set src(_value: string) { queueMicrotask(() => this.onload?.()); }
+    });
     brandingMock.data = {
       scope: 'GLOBAL',
       displayName: 'Colegio Sem Logo',
@@ -184,7 +192,7 @@ describe('Login', () => {
     renderLogin();
 
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getAllByText('Colegio Sem Logo')).toBeDefined();
+    expect(await screen.findAllByText('Colegio Sem Logo')).toBeDefined();
   });
 
   it('aplica o background publico da instituicao na tela inteira', async () => {
@@ -203,6 +211,7 @@ describe('Login', () => {
     };
 
     const { container } = renderLogin();
+    expect(screen.queryByLabelText(/E-mail institucional/i)).toBeNull();
     await screen.findByLabelText(/E-mail institucional/i);
     const loginShell = container.firstElementChild;
 
@@ -224,18 +233,19 @@ describe('Login', () => {
     const style = container.firstElementChild?.getAttribute('style') ?? '';
     expect(style).not.toContain('old.jpg');
     expect(style).not.toContain('ff2-optimized');
-    expect(screen.getByLabelText(/E-mail institucional/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/E-mail institucional/i)).toBeNull();
     expect(await screen.findByRole('status', { name: /Carregando identidade visual/i })).toBeTruthy();
   });
 
-  it('mantem o login utilizavel enquanto o branding inicial carrega', () => {
+  it('nao mostra o formulario antes de resolver o branding inicial', () => {
     brandingMock.isLoading = true;
     brandingMock.isInitialBrandingLoading = true;
+    brandingMock.hasLiveBranding = false;
 
     renderLogin();
 
-    expect(screen.getByLabelText(/E-mail institucional/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Entrar no sistema/i })).toBeTruthy();
+    expect(screen.queryByLabelText(/E-mail institucional/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Entrar no sistema/i })).toBeNull();
   });
 
   it('aguarda a identidade atual sem mostrar a logo ou o fundo em cache', async () => {
