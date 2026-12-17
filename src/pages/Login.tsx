@@ -86,10 +86,36 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
   const showSubdomainMismatch =
     subdomainMismatch || searchParams.get('subdomainMismatch') === '1';
   const brandingQuery = useResolvedBranding();
-  const branding = brandingQuery.data ?? getHostBrandingFallback();
-  const backgroundUrl = brandingQuery.hasLiveBranding ? branding.loginBackgroundUrl : null;
+  const branding = (brandingQuery.hasLiveBranding && brandingQuery.data) || getHostBrandingFallback();
+  const backgroundUrl = brandingQuery.hasLiveBranding
+    ? branding.loginBackgroundUrl || (branding.scope === 'GLOBAL' ? '/media/ff2-optimized.webp' : null)
+    : null;
   const [backgroundResult, setBackgroundResult] = useState<{ url: string; loaded: boolean } | null>(null);
+  const [logoResult, setLogoResult] = useState<{ url: string; loaded: boolean } | null>(null);
   const [showLoading, setShowLoading] = useState(false);
+
+  const logoUrl = brandingQuery.hasLiveBranding ? branding.logoUrl : null;
+  useEffect(() => {
+    if (!logoUrl) return;
+    const image = new Image();
+    let settled = false;
+    const finish = (loaded: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      setLogoResult({ url: logoUrl, loaded });
+    };
+    image.onload = () => finish(true);
+    image.onerror = () => finish(false);
+    const timeout = window.setTimeout(() => finish(false), 8000);
+    image.src = logoUrl;
+    return () => {
+      settled = true;
+      window.clearTimeout(timeout);
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [logoUrl]);
 
   useEffect(() => {
     if (!backgroundUrl) return;
@@ -176,7 +202,8 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
   );
 
   const backgroundPending = Boolean(backgroundUrl && backgroundResult?.url !== backgroundUrl);
-  const loadingIdentity = (!brandingQuery.hasLiveBranding && !brandingQuery.isError) || backgroundPending;
+  const logoPending = Boolean(logoUrl && logoResult?.url !== logoUrl);
+  const loadingIdentity = (!brandingQuery.hasLiveBranding && !brandingQuery.isError) || backgroundPending || logoPending;
   useEffect(() => {
     if (!loadingIdentity) {
       setShowLoading(false);
@@ -185,10 +212,10 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
     const timer = window.setTimeout(() => setShowLoading(true), 300);
     return () => window.clearTimeout(timer);
   }, [loadingIdentity]);
-  if (loadingIdentity && showLoading) {
+  if (loadingIdentity) {
     return (
       <main className="grid min-h-dvh place-items-center bg-[#eef3fc] dark:bg-[#060d1f]">
-        <SchoolLogoLoadingAnimation label={null} size="screen" />
+        {showLoading && <SchoolLogoLoadingAnimation label={null} size="screen" />}
       </main>
     );
   }
@@ -213,7 +240,7 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
       >
         <div className="login-brand-block mb-3 flex flex-col items-center">
           <div className="flex items-center justify-center min-h-[36px]">
-            {!brandingQuery.hasLiveBranding ? null : branding.logoUrl ? (
+            {!brandingQuery.hasLiveBranding ? null : logoUrl && logoResult?.url === logoUrl && logoResult.loaded ? (
               <img
                 src={branding.logoUrl}
                 alt={`Logo de ${branding.displayName ?? 'identidade visual'}`}
