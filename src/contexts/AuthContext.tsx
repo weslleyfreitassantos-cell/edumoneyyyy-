@@ -449,7 +449,8 @@ export function AuthProvider({
     let timerId: number | null = null;
 
     const refreshAvatar = async (): Promise<void> => {
-      let nextAvatarUrl: string | null = null;
+      const currentAvatarUrl = profileRef.current?.avatar_url ?? null;
+      let nextAvatarUrl = currentAvatarUrl;
 
       try {
         nextAvatarUrl = await resolveCurrentProfileAvatar(
@@ -457,7 +458,7 @@ export function AuthProvider({
           userId,
         );
       } catch {
-        // Initials remain available when a refresh cannot reach Storage.
+        // Keep the last valid URL during transient Storage/network failures.
       }
 
       if (cancelled) {
