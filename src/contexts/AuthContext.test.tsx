@@ -204,6 +204,17 @@ afterEach(() => {
 });
 
 describe('AuthProfileActionsContext', () => {
+  it('shows the verified profile without waiting for avatar storage', async () => {
+    vi.mocked(resolveCurrentProfileAvatar).mockReturnValue(new Promise(() => {}));
+    mockAuthQueries({ profile: {
+      id: 'user-1', full_name: 'Ana Silva', email: 'ana@example.com', role: 'GUARDIAN',
+      platform_role: 'USER', avatar_url: 'user-1/avatar.webp', active: true,
+    } });
+    renderAuthProvider(<ProfileProbe />);
+    await vi.waitFor(() => expect(screen.getByTestId('avatar-url').textContent).toBe('Sem foto'));
+    expect(resolveCurrentProfileAvatar).toHaveBeenCalled();
+  });
+
   it('renova a signed URL antes do TTL sem alterar o path persistente', async () => {
     vi.useFakeTimers();
     vi.mocked(resolveCurrentProfileAvatar)

@@ -134,10 +134,6 @@ async function loadProfile(userId: string): Promise<Profile> {
     await assertActiveAccountAccess(userId);
   }
 
-  const avatarUrl = await resolveCurrentProfileAvatar(
-    data.avatar_url ?? null,
-    data.id,
-  );
   const avatarPath = getCurrentProfileAvatarPath(
     data.avatar_url ?? null,
     data.id,
@@ -150,7 +146,7 @@ async function loadProfile(userId: string): Promise<Profile> {
     role: data.role,
     platform_role: platformRole,
     avatar_path: avatarPath,
-    avatar_url: avatarUrl,
+    avatar_url: null,
     phone: data.phone ?? null,
   };
 }
@@ -173,18 +169,11 @@ function getAccountStatusFromRelation(
 async function assertActiveAccountAccess(
   userId: string,
 ): Promise<void> {
-  const { data: ownedAccounts, error: ownedAccountsError } =
-    await supabase
+  const ownedAccountsRequest = supabase
       .from('accounts')
       .select('id, status')
       .eq('owner_profile_id', userId);
-
-  if (ownedAccountsError) {
-    throw ownedAccountsError;
-  }
-
-  const { data: memberships, error: membershipsError } =
-    await supabase
+  const membershipsRequest = supabase
       .from('memberships')
       .select(
         `
@@ -202,6 +191,16 @@ async function assertActiveAccountAccess(
       `,
       )
       .eq('profile_id', userId);
+
+  const [ownedAccountsResult, membershipsResult] = await Promise.all([
+    ownedAccountsRequest, membershipsRequest,
+  ]);
+  const { data: ownedAccounts, error: ownedAccountsError } = ownedAccountsResult;
+  const { data: memberships, error: membershipsError } = membershipsResult;
+
+  if (ownedAccountsError) {
+    throw ownedAccountsError;
+  }
 
   if (membershipsError) {
     throw membershipsError;
@@ -315,7 +314,8 @@ export function AuthProvider({
         return;
       }
 
-      setLoading(true);
+      // Token refreshes for an already verified user must not hide the current screen.
+      if (profileRef.current?.id !== nextUser.id) setLoading(true);
       setUserState(nextUser);
 
       if (profileRef.current?.id !== nextUser.id) {
@@ -482,10 +482,13 @@ export function AuthProvider({
       );
     };
 
-    timerId = window.setTimeout(
-      () => void refreshAvatar(),
-      PROFILE_AVATAR_REFRESH_DELAY_MS,
-    );
+    if (!profile?.avatar_url) {
+      void refreshAvatar();
+    } else {
+      timerId = window.setTimeout(
+        () => void refreshAvatar(), PROFILE_AVATAR_REFRESH_DELAY_MS,
+      );
+    }
 
     return () => {
       cancelled = true;

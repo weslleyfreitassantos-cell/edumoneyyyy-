@@ -38,6 +38,10 @@ function guardianQueryAllowed(
   if (key[0] === 'guardian-academic-contexts') {
     return key[1] === profileId && key[2] === institutionId;
   }
+  if (key[0] === 'academic-closing' && key[1] === 'guardian-report-cards') {
+    return key[2] === institutionId && key.length > 3 &&
+      key.slice(3).every((id) => typeof id === 'string' && studentIds.has(id));
+  }
   return ((key[0] === 'attendance' || key[0] === 'grades') && key[1] === 'student-summary' ||
     key[0] === 'academic-closing' && key[1] === 'report-card') &&
     key[2] === institutionId && typeof key[3] === 'string' && studentIds.has(key[3]);
