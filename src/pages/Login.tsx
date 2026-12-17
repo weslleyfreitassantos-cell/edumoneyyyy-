@@ -16,6 +16,7 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthShell } from '../components/auth/AuthLayout';
+import SchoolLogoLoadingAnimation from '../components/branding/SchoolLogoLoadingAnimation';
 import { getHostBrandingFallback, useResolvedBranding } from '../hooks/useBranding';
 import { applyDocumentBranding } from '../services/documentBranding';
 
@@ -86,6 +87,30 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
     subdomainMismatch || searchParams.get('subdomainMismatch') === '1';
   const brandingQuery = useResolvedBranding();
   const branding = brandingQuery.data ?? getHostBrandingFallback();
+  const backgroundUrl = brandingQuery.hasLiveBranding ? branding.loginBackgroundUrl : null;
+  const [backgroundResult, setBackgroundResult] = useState<{ url: string; loaded: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!backgroundUrl) return;
+    const image = new Image();
+    let settled = false;
+    const finish = (loaded: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      setBackgroundResult({ url: backgroundUrl, loaded });
+    };
+    image.onload = () => finish(true);
+    image.onerror = () => finish(false);
+    const timeout = window.setTimeout(() => finish(false), 8000);
+    image.src = backgroundUrl;
+    return () => {
+      settled = true;
+      window.clearTimeout(timeout);
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [backgroundUrl]);
 
   useEffect(() => {
     if (profile && !showSubdomainMismatch) {
@@ -149,14 +174,23 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
     </div>
   );
 
+  const backgroundPending = Boolean(backgroundUrl && backgroundResult?.url !== backgroundUrl);
+  if ((!brandingQuery.hasLiveBranding && !brandingQuery.isError) || backgroundPending) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-[#eef3fc] dark:bg-[#060d1f]">
+        <SchoolLogoLoadingAnimation label={null} size="screen" />
+      </main>
+    );
+  }
+
   return (
     <AuthShell
       heroVariant="default"
       layoutVariant="login"
       showBrand={false}
-      backgroundLoading={!brandingQuery.hasLiveBranding ||
+      backgroundLoading={!brandingQuery.hasLiveBranding || Boolean(backgroundUrl && !backgroundResult?.loaded) ||
         (branding.scope !== 'GLOBAL' && !branding.loginBackgroundUrl)}
-      backgroundImageUrl={branding.loginBackgroundUrl}
+      backgroundImageUrl={backgroundResult?.url === backgroundUrl && backgroundResult?.loaded ? backgroundUrl : null}
       footer={footerContent}
     >
       <div
