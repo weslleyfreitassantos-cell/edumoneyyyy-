@@ -1,57 +1,25 @@
 // @vitest-environment jsdom
-import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import GuardianReportCard from './GuardianReportCard';
-import { useGuardianReportCards } from '../../hooks/useAcademicTermClosing';
+import StudentReportCard from './StudentReportCard';
 
-vi.mock('../../hooks/useAcademicTermClosing');
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-query', () => ({ useQuery: query }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ profile: { id: 'guardian' } }) }));
 
-afterEach(() => {
-  cleanup();
-});
-
-describe('GuardianReportCard', () => {
-  it('responsável sem vínculos recebe estado vazio', () => {
-    (useGuardianReportCards as any).mockReturnValue({ data: [], isLoading: false, isError: false });
-    // Mocking an empty selectedStudentId or no report card for selectedStudentId
-    render(<GuardianReportCard institutionId="inst-1" studentIds={['student-1']} selectedStudentId="student-1" />);
-    expect(screen.getByText(/Nenhum resultado acadêmico disponível para este estudante/i)).toBeDefined();
+describe('boletins liberados', () => {
+  it('não consulta um dependente fora dos vínculos', () => {
+    query.mockReturnValue({ data: [], fetchStatus: 'idle' });
+    render(<GuardianReportCard institutionId="inst" studentIds={['a']} selectedStudentId="b" />);
+    expect(query.mock.lastCall?.[0].enabled).toBe(false);
+    expect(screen.getByText('Nenhum boletim liberado no momento.')).toBeDefined();
   });
 
-  it('mostra apenas estudantes vinculados e permite seleção', () => {
-    (useGuardianReportCards as any).mockReturnValue({
-      data: [
-        {
-          studentId: 'student-1',
-          subjects: [{ key: '1', academicYearName: '2023', termName: 'T1', subjectName: 'Math', teacherName: 'John', resultStatus: 'APPROVED', isClosed: true, gradePercentage: 80, attendancePercentage: 100 }]
-        }
-      ],
-      isLoading: false,
-      isError: false,
-    });
-
-    render(<GuardianReportCard institutionId="inst-1" studentIds={['student-1']} selectedStudentId="student-1" />);
-    // Math belongs to student-1
-    expect(screen.getAllByText(/Math/i)).toHaveLength(2);
-  });
-
-  it('mantém o estado vazio quando o estudante ainda não possui resultados', () => {
-    (useGuardianReportCards as any).mockReturnValue({
-      data: [{ studentId: 'student-1', subjects: [] }],
-      isLoading: false,
-      isError: false,
-    });
-
-    render(
-      <GuardianReportCard
-        institutionId="inst-1"
-        studentIds={['student-1']}
-        selectedStudentId="student-1"
-      />,
-    );
-
-    expect(
-      screen.getByText(/Nenhum resultado acadêmico disponível para este estudante/i),
-    ).toBeDefined();
+  it('aluno vê download apenas quando há uma liberação', () => {
+    query.mockReturnValue({ data: [{ id: 'r', snapshot: { studentName: 'Aluno', yearName: '2026', rows: [] } }], fetchStatus: 'idle' });
+    render(<StudentReportCard institutionId="inst" studentId="a" />);
+    expect(query.mock.lastCall?.[0].queryKey).toContain('a');
+    expect(screen.getByRole('button', { name: /Baixar boletim PDF/i })).toBeDefined();
   });
 });
