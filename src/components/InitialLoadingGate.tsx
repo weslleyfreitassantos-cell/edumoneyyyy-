@@ -7,7 +7,9 @@ import { useInstitution } from '../contexts/InstitutionContext';
 import { hasEffectivePermission } from '../lib/permissions';
 import type { DatabaseRole } from '../lib/roles';
 import {
+  hydrateGuardianAcademicCache,
   hydrateStudentAcademicCache,
+  subscribeToGuardianAcademicCache,
   subscribeToStudentAcademicCache,
 } from '../lib/studentAcademicCache';
 import LoadingIndicator from './LoadingIndicator';
@@ -314,6 +316,18 @@ export default function InitialLoadingGate({
 
     let active = true;
     setReadyKey(null);
+
+    if (effectiveRole === 'GUARDIAN') {
+      hydrateGuardianAcademicCache(queryClient, profile.id, currentInstitutionId);
+      const unsubscribe = subscribeToGuardianAcademicCache(queryClient, profile.id, currentInstitutionId);
+      setReadyKey(warmupKey);
+      // Academic pages load their own dependent data; do not block on the full dashboard.
+      if (!['/guardian/attendance', '/guardian/grades', '/guardian/report-card'].includes(initialPathRef.current)) {
+        void warmInitialData(queryClient, profile.id, currentInstitutionId, effectiveRole,
+          initialPathRef.current, { canViewOverview, canManageAnnouncements }).catch(() => undefined);
+      }
+      return unsubscribe;
+    }
 
     hydrateStudentAcademicCache(
       queryClient,

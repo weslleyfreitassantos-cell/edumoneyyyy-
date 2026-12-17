@@ -28,6 +28,78 @@ function getStorageKey(profileId: string, institutionId: string): string {
   return `${CACHE_KEY_PREFIX}:${profileId}:${institutionId}`;
 }
 
+function guardianStorageKey(profileId: string, institutionId: string): string {
+  return `${CACHE_KEY_PREFIX}:guardian:${profileId}:${institutionId}`;
+}
+
+function guardianQueryAllowed(
+  key: readonly unknown[], profileId: string, institutionId: string, studentIds: Set<string>,
+): boolean {
+  if (key[0] === 'guardian-academic-contexts') {
+    return key[1] === profileId && key[2] === institutionId;
+  }
+  return ((key[0] === 'attendance' || key[0] === 'grades') && key[1] === 'student-summary' ||
+    key[0] === 'academic-closing' && key[1] === 'report-card') &&
+    key[2] === institutionId && typeof key[3] === 'string' && studentIds.has(key[3]);
+}
+
+function guardianStudentIds(data: unknown): Set<string> {
+  const students = (data as { students?: Array<{ student?: { student?: { id?: unknown } } }> } | undefined)?.students;
+  return new Set(Array.isArray(students) ? students.flatMap((item) => {
+    const id = item?.student?.student?.id;
+    return typeof id === 'string' ? [id] : [];
+  }) : []);
+}
+
+export function hydrateGuardianAcademicCache(
+  client: QueryClient, profileId: string, institutionId: string,
+): void {
+  const cache = readCache(guardianStorageKey(profileId, institutionId));
+  if (!cache) return;
+  const context = cache.queries.find((query) => guardianQueryAllowed(query.queryKey, profileId, institutionId, new Set()));
+  if (!context) return;
+  const ids = guardianStudentIds(context.data);
+  for (const query of cache.queries) {
+    if (guardianQueryAllowed(query.queryKey, profileId, institutionId, ids)) {
+      client.setQueryData(query.queryKey, query.data, { updatedAt: query.updatedAt });
+    }
+  }
+  // Cached links and results are provisional; refresh them when their views mount.
+  for (const query of cache.queries) {
+    if (guardianQueryAllowed(query.queryKey, profileId, institutionId, ids)) {
+      void client.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' });
+    }
+  }
+}
+
+export function clearGuardianAcademicCache(): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    const prefix = `${CACHE_KEY_PREFIX}:guardian:`;
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+    for (const key of keys) if (key?.startsWith(prefix)) storage.removeItem(key);
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
+export function subscribeToGuardianAcademicCache(
+  client: QueryClient, profileId: string, institutionId: string,
+): () => void {
+  const storageKey = guardianStorageKey(profileId, institutionId);
+  return client.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.query.state.status !== 'success' ||
+      event.query.state.data === undefined) return;
+    const context = client.getQueryData(['guardian-academic-contexts', profileId, institutionId]);
+    if (!guardianQueryAllowed(event.query.queryKey, profileId, institutionId, guardianStudentIds(context))) return;
+    writeQuery(storageKey, {
+      queryKey: [...event.query.queryKey], data: event.query.state.data,
+      updatedAt: event.query.state.dataUpdatedAt || Date.now(),
+    });
+  });
+}
+
 function isPersistableQueryKey(
   queryKey: readonly unknown[],
   profileId: string,
