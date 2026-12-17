@@ -266,11 +266,11 @@ describe('AuthProfileActionsContext', () => {
     }
   });
 
-  it('mantém iniciais quando a renovação falha sem entrar em loop', async () => {
+  it('mantém a última foto quando a renovação falha sem entrar em loop', async () => {
     vi.useFakeTimers();
     vi.mocked(resolveCurrentProfileAvatar)
       .mockResolvedValueOnce('https://signed.example/initial')
-      .mockResolvedValueOnce(null);
+      .mockRejectedValueOnce(new Error('Storage indisponível'));
     mockAuthQueries({
       profile: {
         id: 'user-1',
@@ -297,7 +297,9 @@ describe('AuthProfileActionsContext', () => {
       );
 
       await vi.waitFor(() => {
-        expect(screen.getByTestId('avatar-url').textContent).toBe('Sem foto');
+        expect(screen.getByTestId('avatar-url').textContent).toBe(
+          'https://signed.example/initial',
+        );
       });
       expect(resolveCurrentProfileAvatar).toHaveBeenCalledTimes(2);
 
