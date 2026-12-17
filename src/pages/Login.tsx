@@ -89,6 +89,7 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
   const branding = brandingQuery.data ?? getHostBrandingFallback();
   const backgroundUrl = brandingQuery.hasLiveBranding ? branding.loginBackgroundUrl : null;
   const [backgroundResult, setBackgroundResult] = useState<{ url: string; loaded: boolean } | null>(null);
+  const [showLoading, setShowLoading] = useState(false);
 
   useEffect(() => {
     if (!backgroundUrl) return;
@@ -175,7 +176,16 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
   );
 
   const backgroundPending = Boolean(backgroundUrl && backgroundResult?.url !== backgroundUrl);
-  if ((!brandingQuery.hasLiveBranding && !brandingQuery.isError) || backgroundPending) {
+  const loadingIdentity = (!brandingQuery.hasLiveBranding && !brandingQuery.isError) || backgroundPending;
+  useEffect(() => {
+    if (!loadingIdentity) {
+      setShowLoading(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowLoading(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [loadingIdentity]);
+  if (loadingIdentity && showLoading) {
     return (
       <main className="grid min-h-dvh place-items-center bg-[#eef3fc] dark:bg-[#060d1f]">
         <SchoolLogoLoadingAnimation label={null} size="screen" />
@@ -203,12 +213,7 @@ export function Login({ subdomainMismatch = false }: LoginProps) {
       >
         <div className="login-brand-block mb-3 flex flex-col items-center">
           <div className="flex items-center justify-center min-h-[36px]">
-            {brandingQuery.isLoading ? (
-              <Loader2
-                className="h-6 w-6 animate-spin text-slate-400"
-                aria-label="Carregando identidade visual"
-              />
-            ) : branding.logoUrl ? (
+            {!brandingQuery.hasLiveBranding ? null : branding.logoUrl ? (
               <img
                 src={branding.logoUrl}
                 alt={`Logo de ${branding.displayName ?? 'identidade visual'}`}

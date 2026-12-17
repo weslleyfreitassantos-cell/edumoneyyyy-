@@ -213,7 +213,7 @@ describe('Login', () => {
     expect(loginShell?.getAttribute('style')).toContain('background-position: center');
   });
 
-  it('nao exibe o fundo antigo da escola antes da resposta atual', () => {
+  it('nao exibe o fundo antigo da escola antes da resposta atual', async () => {
     brandingMock.data = {
       scope: 'INSTITUTION', displayName: 'Colégio Azul', logoUrl: null, faviconUrl: null,
       loginBackgroundUrl: 'https://cdn.example.com/old.jpg',
@@ -224,7 +224,8 @@ describe('Login', () => {
     const style = container.firstElementChild?.getAttribute('style') ?? '';
     expect(style).not.toContain('old.jpg');
     expect(style).not.toContain('ff2-optimized');
-    expect(screen.getByRole('status', { name: /Carregando identidade visual/i })).toBeTruthy();
+    expect(screen.getByLabelText(/E-mail institucional/i)).toBeTruthy();
+    expect(await screen.findByRole('status', { name: /Carregando identidade visual/i })).toBeTruthy();
   });
 
   it('mantem o login utilizavel enquanto o branding inicial carrega', () => {
@@ -237,7 +238,7 @@ describe('Login', () => {
     expect(screen.getByRole('button', { name: /Entrar no sistema/i })).toBeTruthy();
   });
 
-  it('aguarda a identidade atual sem mostrar a logo ou o fundo em cache', () => {
+  it('aguarda a identidade atual sem mostrar a logo ou o fundo em cache', async () => {
     brandingMock.data = {
       scope: 'INSTITUTION',
       displayName: 'Colégio Azul',
@@ -253,7 +254,7 @@ describe('Login', () => {
     renderLogin();
 
     expect(screen.queryByRole('img', { name: /Logo de Colégio Azul/i })).toBeNull();
-    expect(screen.getByRole('status', { name: /Carregando identidade visual/i })).toBeTruthy();
+    expect(await screen.findByRole('status', { name: /Carregando identidade visual/i })).toBeTruthy();
   });
 
   it('continua permitindo login se a consulta inicial de branding falhar', () => {
