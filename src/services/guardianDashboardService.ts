@@ -1,8 +1,10 @@
 import { supabase } from '../lib/supabaseClient';
+import { withAcademicReadTimeout } from '../lib/academicReadTimeout';
 
 import {
   studentDashboardService,
   type StudentDashboardData,
+  type StudentAcademicContext,
 } from './studentDashboardService';
 
 interface StudentInstitutionRelation {
@@ -34,6 +36,17 @@ export interface GuardianDashboardData {
   students: GuardianStudentDashboard[];
 }
 
+export interface GuardianStudentAcademicContext {
+  guardianship_id: string;
+  relationship: string;
+  is_primary: boolean;
+  student: StudentAcademicContext;
+}
+
+export interface GuardianAcademicDashboardData {
+  students: GuardianStudentAcademicContext[];
+}
+
 function normalizeRelation<T>(
   relation: T | T[] | null,
 ): T | null {
@@ -44,56 +57,58 @@ function normalizeRelation<T>(
   return relation;
 }
 
+async function getGuardianLinks(
+  guardianProfileId: string,
+  institutionId: string,
+  signal?: AbortSignal,
+): Promise<GuardianshipQueryRow[]> {
+  let query = supabase
+    .from('guardianships')
+    .select(`
+      id,
+      guardian_profile_id,
+      student_id,
+      relationship,
+      is_primary,
+      active,
+      students:student_id (id, institution_id)
+    `)
+    .eq('guardian_profile_id', guardianProfileId)
+    .eq('active', true)
+    .order('created_at', { ascending: true });
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
+  if (error) throw error;
+
+  return ((data ?? []) as unknown as GuardianshipQueryRow[]).filter(
+    (row) => normalizeRelation(row.students)?.institution_id === institutionId,
+  );
+}
+
 export const guardianDashboardService = {
+  async getAcademicContexts(
+    guardianProfileId: string,
+    institutionId: string,
+  ): Promise<GuardianAcademicDashboardData> {
+    return withAcademicReadTimeout(async (signal) => {
+      const links = await getGuardianLinks(guardianProfileId, institutionId, signal);
+      const students = await Promise.all(links.map(async (row) => ({
+        guardianship_id: row.id,
+        relationship: row.relationship,
+        is_primary: row.is_primary ?? false,
+        student: await studentDashboardService.getAcademicContextByStudentId(
+          row.student_id, institutionId, signal,
+        ),
+      })));
+      return { students };
+    });
+  },
+
   async getDashboard(
     guardianProfileId: string,
     institutionId: string,
   ): Promise<GuardianDashboardData> {
-    const { data, error } = await supabase
-      .from('guardianships')
-      .select(
-        `
-        id,
-        guardian_profile_id,
-        student_id,
-        relationship,
-        is_primary,
-        active,
-        students:student_id (
-          id,
-          institution_id
-        )
-      `,
-      )
-      .eq(
-        'guardian_profile_id',
-        guardianProfileId,
-      )
-      .eq('active', true)
-      .order('created_at', {
-        ascending: true,
-      });
-
-    if (error) {
-      throw error;
-    }
-
-    const rows =
-      (data ?? []) as unknown as GuardianshipQueryRow[];
-
-    const institutionRows = rows.filter(
-      (row) => {
-        const student = normalizeRelation(
-          row.students,
-        );
-
-        return (
-          student?.institution_id ===
-          institutionId
-        );
-      },
-    );
-
+    const institutionRows = await getGuardianLinks(guardianProfileId, institutionId);
     const students = await Promise.all(
       institutionRows.map(async (row) => ({
         guardianship_id: row.id,

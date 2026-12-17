@@ -13,11 +13,11 @@ import {
 
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentInstitution } from '../hooks/useCurrentInstitution';
-import { useGuardianDashboard } from '../hooks/useGuardianDashboard';
+import { useGuardianAcademicContexts, useGuardianDashboard } from '../hooks/useGuardianDashboard';
 import { useAudienceAnnouncements } from '../hooks/useAnnouncements';
 import { useGuardianRegistrationCompletion } from '../hooks/useRegistrationCompletion';
 
-import type { GuardianStudentDashboard } from '../services/guardianDashboardService';
+import type { GuardianStudentAcademicContext, GuardianStudentDashboard } from '../services/guardianDashboardService';
 import { getUserFacingErrorMessage } from '../lib/userFacingError';
 import StudentAttendanceSummaryPanel from './attendance/StudentAttendanceSummaryPanel';
 import StudentGradesPanel from './grades/StudentGradesPanel';
@@ -118,8 +118,8 @@ function GuardianAcademicResultsView({
 }: {
   section: GuardianAcademicSection;
   institutionId: string;
-  students: GuardianStudentDashboard[];
-  selectedStudent: GuardianStudentDashboard | null;
+  students: GuardianStudentAcademicContext[];
+  selectedStudent: GuardianStudentAcademicContext | null;
   selectedStudentId: string;
   onSelectStudent: (studentId: string) => void;
 }) {
@@ -205,6 +205,10 @@ function GuardianAcademicResultsView({
 export default function ParentDashboard() {
   const { profile } = useAuth();
   const location = useLocation();
+  const academicSection = ['/guardian/attendance', '/guardian/grades', '/guardian/report-card']
+    .includes(location.pathname)
+    ? location.pathname.split('/').at(-1) as GuardianAcademicSection
+    : null;
 
   const institutionQuery =
     useCurrentInstitution(profile?.id);
@@ -213,7 +217,12 @@ export default function ParentDashboard() {
     useGuardianDashboard(
       profile?.id,
       institutionQuery.data,
+      !academicSection,
     );
+  const academicQuery = useGuardianAcademicContexts(
+    profile?.id, institutionQuery.data, Boolean(academicSection),
+  );
+  const activeDashboardQuery = academicSection ? academicQuery : dashboardQuery;
 
   const announcementsQuery = useAudienceAnnouncements(
     institutionQuery.data,
@@ -233,6 +242,11 @@ export default function ParentDashboard() {
 
   const students =
     dashboardQuery.data?.students ?? [];
+  const academicStudents = academicQuery.data?.students ?? [];
+  const selectedAcademicStudent =
+    academicStudents.find((item) => item.student.student.id === selectedStudentId) ??
+    academicStudents.find((item) => item.is_primary) ??
+    academicStudents[0] ?? null;
 
   const selectedStudent = useMemo(() => {
     if (students.length === 0) {
@@ -252,7 +266,7 @@ export default function ParentDashboard() {
 
   if (
     institutionQuery.isLoading ||
-    dashboardQuery.isLoading
+    activeDashboardQuery.isLoading
   ) {
     const fullName = profile?.full_name?.trim() || 'Responsável';
     return (
@@ -270,11 +284,11 @@ export default function ParentDashboard() {
   if (
     !profile ||
     institutionQuery.isError ||
-    dashboardQuery.isError
+    activeDashboardQuery.isError
   ) {
     const error =
       institutionQuery.error ??
-      dashboardQuery.error;
+      activeDashboardQuery.error;
 
     return (
       <div
@@ -289,7 +303,7 @@ export default function ParentDashboard() {
         </p>
         <button
           type="button"
-          onClick={() => void Promise.all([institutionQuery.refetch(), dashboardQuery.refetch()])}
+          onClick={() => void Promise.all([institutionQuery.refetch(), activeDashboardQuery.refetch()])}
           className="mt-4 min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
         >
           Tentar novamente
@@ -298,19 +312,13 @@ export default function ParentDashboard() {
     );
   }
 
-  if (
-    location.pathname === '/guardian/attendance' ||
-    location.pathname === '/guardian/grades' ||
-    location.pathname === '/guardian/report-card'
-  ) {
-    const section = location.pathname.split('/').at(-1) as GuardianAcademicSection;
-
+  if (academicSection) {
     return (
       <GuardianAcademicResultsView
-        section={section}
+        section={academicSection}
         institutionId={institutionQuery.data}
-        students={students}
-        selectedStudent={selectedStudent}
+        students={academicStudents}
+        selectedStudent={selectedAcademicStudent}
         selectedStudentId={selectedStudentId}
         onSelectStudent={setSelectedStudentId}
       />

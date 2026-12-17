@@ -385,8 +385,9 @@ async function getStudentByProfile(
 async function getStudentById(
   studentId: string,
   institutionId: string,
+  signal?: AbortSignal,
 ): Promise<StudentDashboardRecord> {
-  const { data, error } = await supabase
+  let query = supabase
     .from('students')
     .select(
       `
@@ -405,8 +406,9 @@ async function getStudentById(
     `,
     )
     .eq('id', studentId)
-    .eq('institution_id', institutionId)
-    .maybeSingle();
+    .eq('institution_id', institutionId);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query.maybeSingle();
 
   if (error) {
     throw error;
@@ -426,8 +428,9 @@ async function getStudentById(
 async function getActiveEnrollment(
   studentId: string,
   institutionId: string,
+  signal?: AbortSignal,
 ): Promise<StudentDashboardEnrollment | null> {
-  const { data, error } = await supabase
+  let query = supabase
     .from('enrollments')
     .select(
       `
@@ -460,6 +463,8 @@ async function getActiveEnrollment(
     .order('created_at', {
       ascending: false,
     });
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
 
   if (error) {
     throw error;
@@ -615,6 +620,16 @@ async function getAcademicContextForStudent(
 }
 
 export const studentDashboardService = {
+  async getAcademicContextByStudentId(
+    studentId: string,
+    institutionId: string,
+    signal: AbortSignal,
+  ): Promise<StudentAcademicContext> {
+    const student = await getStudentById(studentId, institutionId, signal);
+    const activeEnrollment = await getActiveEnrollment(student.id, institutionId, signal);
+    return { student, activeEnrollment };
+  },
+
   async getDashboard(
     profileId: string,
     institutionId: string,

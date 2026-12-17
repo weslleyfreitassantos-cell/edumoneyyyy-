@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   guardianDashboardService,
   type GuardianDashboardData,
+  type GuardianAcademicDashboardData,
 } from '../services/guardianDashboardService';
 
 export const GUARDIAN_DASHBOARD_STALE_TIME = 1000 * 60 * 5;
@@ -15,6 +16,7 @@ export const guardianDashboardKeys = {
 export function useGuardianDashboard(
   profileId: string | undefined,
   institutionId: string | undefined,
+  enabled = true,
 ) {
   return useQuery<GuardianDashboardData>({
     queryKey: guardianDashboardKeys.detail(
@@ -43,9 +45,26 @@ export function useGuardianDashboard(
     },
 
     enabled: Boolean(
-      profileId && institutionId,
+      enabled && profileId && institutionId,
     ),
 
     staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
+  });
+}
+
+export function useGuardianAcademicContexts(
+  profileId: string | undefined,
+  institutionId: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery<GuardianAcademicDashboardData>({
+    queryKey: ['guardian-academic-contexts', profileId ?? '', institutionId ?? ''],
+    queryFn: () => {
+      if (!profileId || !institutionId) throw new Error('Perfil e instituição são obrigatórios.');
+      return guardianDashboardService.getAcademicContexts(profileId, institutionId);
+    },
+    enabled: Boolean(enabled && profileId && institutionId),
+    staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
+    retry: false,
   });
 }
