@@ -6,6 +6,7 @@ import {
 
 import type { InstitutionAnnouncement } from '../services/announcementService';
 import type { RegistrationCompletion } from '../services/registrationCompletionService';
+import ReportCardNotices from './academic/ReportCardNotices';
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -41,6 +42,8 @@ export default function DashboardAnnouncements({
           Avisos
         </h2>
       </div>
+
+      <ReportCardNotices role={role} />
 
       {pendingItems.length > 0 && (
         <article role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900 shadow-sm">
@@ -87,7 +90,7 @@ export default function DashboardAnnouncements({
         </div>
       ) : announcements.length === 0 ? (
         <div role="status" className="rounded-xl border border-dashed border-[#c1c6d6] bg-white p-6 text-sm text-[#727785]">
-          Nenhum aviso publicado no momento.
+          Nenhum aviso geral publicado no momento.
         </div>
       ) : (
         <div

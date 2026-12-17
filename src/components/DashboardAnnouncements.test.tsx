@@ -76,3 +76,4 @@ describe('DashboardAnnouncements', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });
+vi.mock('./academic/ReportCardNotices', () => ({ default: () => null }));

@@ -35,6 +35,7 @@ import {
 } from '../../../components/documents/AcademicDocumentPreview';
 import { academicDocumentIssuanceService, type AcademicDocumentIssuanceType } from '../../../services/academicDocumentIssuanceService';
 import { buildCompleteAttendanceDeclaration, findPreviousAcademicEnrollment } from '../../../services/academicDocumentPolicy';
+import ReportCardReleasePanel from '../../../components/academic/ReportCardReleasePanel';
 
 function getErrorMessage(error: unknown): string {
   return getUserFacingErrorMessage(
@@ -267,6 +268,11 @@ export default function AcademicDocumentsTab() {
         </section>
 
         <section className="min-w-0 space-y-4" aria-labelledby="academic-documents-preview-title">
+          {selectedStudent && <div key={selectedStudent.id}><ReportCardReleasePanel
+            institutionId={institutionId}
+            studentId={selectedStudent.id}
+            years={academicYearOptions.map(year => ({ id: year.academicYearId, name: year.academicYearName }))}
+          /></div>}
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <h2 id="academic-documents-preview-title" className="text-lg font-bold text-slate-900 dark:text-white">Pré-visualização</h2>
