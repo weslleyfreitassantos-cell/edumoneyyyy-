@@ -1,4 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { gradeService } from '../services/gradeService';
+import { reportCardService } from '../services/reportCardService';
 
 import {
   guardianDashboardService,
@@ -67,4 +70,32 @@ export function useGuardianAcademicContexts(
     staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
     retry: false,
   });
+}
+
+export function useGuardianAcademicPrefetch(institutionId: string | undefined, studentIds: string[]) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!institutionId || !studentIds.length) return;
+    let active = true;
+    let next = 0;
+    const worker = async () => {
+      while (active && next < studentIds.length) {
+        const studentId = studentIds[next++];
+        await Promise.all([
+          client.prefetchQuery({
+            queryKey: ['grades', 'student-summary', institutionId, studentId],
+            queryFn: () => gradeService.getStudentGradeSummary(institutionId, studentId),
+            staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
+          }),
+          client.prefetchQuery({
+            queryKey: ['academic-closing', 'guardian-report-cards', institutionId, studentId],
+            queryFn: () => reportCardService.getGuardianReportCards(institutionId, [studentId]),
+            staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
+          }),
+        ]);
+      }
+    };
+    void Promise.all([worker(), worker()]);
+    return () => { active = false; };
+  }, [client, institutionId, studentIds]);
 }

@@ -63,8 +63,8 @@ describe('guardian academic session cache', () => {
     const otherReport = ['academic-closing', 'guardian-report-cards', 'school-1', 'student-1', 'student-2'];
     const other = ['grades', 'student-summary', 'school-1', 'student-2'];
     client.setQueryData(context, { students: [{ student: { student: { id: 'student-1' } } }] });
-    client.setQueryData(grades, ['Math']);
-    client.setQueryData(report, [{ studentId: 'student-1' }]);
+    client.setQueryData(grades, ['Math'], { updatedAt: Date.now() - 90_000 });
+    client.setQueryData(report, [{ studentId: 'student-1' }], { updatedAt: Date.now() - 90_000 });
     client.setQueryData(otherReport, [{ studentId: 'student-2' }]);
     client.setQueryData(other, ['Private']);
     stop();

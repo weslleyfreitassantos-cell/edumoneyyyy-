@@ -64,13 +64,15 @@ export function hydrateGuardianAcademicCache(
   if (!context) return;
   const ids = guardianStudentIds(context.data);
   for (const query of cache.queries) {
-    if (guardianQueryAllowed(query.queryKey, profileId, institutionId, ids)) {
+    if (guardianQueryAllowed(query.queryKey, profileId, institutionId, ids) &&
+      Date.now() - query.updatedAt <= CACHE_MAX_AGE) {
       client.setQueryData(query.queryKey, query.data, { updatedAt: query.updatedAt });
     }
   }
   // Cached links and results are provisional; refresh them when their views mount.
   for (const query of cache.queries) {
-    if (guardianQueryAllowed(query.queryKey, profileId, institutionId, ids)) {
+    if (guardianQueryAllowed(query.queryKey, profileId, institutionId, ids) &&
+      (query.queryKey[0] === 'guardian-academic-contexts' || Date.now() - query.updatedAt > 60_000)) {
       void client.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' });
     }
   }
