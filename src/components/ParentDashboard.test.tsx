@@ -28,6 +28,7 @@ vi.mock('../hooks/useCurrentInstitution', () => ({
 }));
 
 vi.mock('../hooks/useGuardianDashboard', () => ({
+  useGuardianAcademicPrefetch: vi.fn(),
   useGuardianDashboard: vi.fn(),
   useGuardianAcademicContexts: vi.fn(),
 }));

@@ -13,7 +13,7 @@ import {
 
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentInstitution } from '../hooks/useCurrentInstitution';
-import { useGuardianAcademicContexts, useGuardianDashboard } from '../hooks/useGuardianDashboard';
+import { useGuardianAcademicContexts, useGuardianAcademicPrefetch, useGuardianDashboard } from '../hooks/useGuardianDashboard';
 import { useAudienceAnnouncements } from '../hooks/useAnnouncements';
 import { useGuardianRegistrationCompletion } from '../hooks/useRegistrationCompletion';
 
@@ -243,6 +243,13 @@ export default function ParentDashboard() {
   const students =
     dashboardQuery.data?.students ?? [];
   const academicStudents = academicQuery.data?.students ?? [];
+  const academicStudentIds = useMemo(
+    () => academicSection && academicQuery.data
+      ? [...new Set(academicQuery.data.students.map((item) => item.student.student.id))]
+      : [],
+    [academicSection, academicQuery.data],
+  );
+  useGuardianAcademicPrefetch(institutionQuery.data ?? undefined, academicStudentIds);
   const selectedAcademicStudent =
     academicStudents.find((item) => item.student.student.id === selectedStudentId) ??
     academicStudents.find((item) => item.is_primary) ??
