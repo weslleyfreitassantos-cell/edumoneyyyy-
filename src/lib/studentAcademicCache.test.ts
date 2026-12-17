@@ -3,6 +3,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  clearGuardianAcademicCache,
+  hydrateGuardianAcademicCache,
+  subscribeToGuardianAcademicCache,
   hydrateStudentAcademicCache,
   subscribeToStudentAcademicCache,
 } from './studentAcademicCache';
@@ -45,5 +48,34 @@ describe('student academic session cache', () => {
         'student-1',
       ]),
     ).toEqual(reportCard);
+  });
+});
+
+describe('guardian academic session cache', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('restores only linked dependents for the same profile and institution and revalidates', () => {
+    const client = new QueryClient();
+    const stop = subscribeToGuardianAcademicCache(client, 'guardian-1', 'school-1');
+    const context = ['guardian-academic-contexts', 'guardian-1', 'school-1'];
+    const grades = ['grades', 'student-summary', 'school-1', 'student-1'];
+    const other = ['grades', 'student-summary', 'school-1', 'student-2'];
+    client.setQueryData(context, { students: [{ student: { student: { id: 'student-1' } } }] });
+    client.setQueryData(grades, ['Math']);
+    client.setQueryData(other, ['Private']);
+    stop();
+
+    const restored = new QueryClient();
+    hydrateGuardianAcademicCache(restored, 'guardian-2', 'school-1');
+    hydrateGuardianAcademicCache(restored, 'guardian-1', 'school-2');
+    expect(restored.getQueryData(grades)).toBeUndefined();
+    hydrateGuardianAcademicCache(restored, 'guardian-1', 'school-1');
+    expect(restored.getQueryData(grades)).toEqual(['Math']);
+    expect(restored.getQueryData(other)).toBeUndefined();
+    expect(restored.getQueryState(grades)?.isInvalidated).toBe(true);
+    clearGuardianAcademicCache();
+    const afterLogout = new QueryClient();
+    hydrateGuardianAcademicCache(afterLogout, 'guardian-1', 'school-1');
+    expect(afterLogout.getQueryData(grades)).toBeUndefined();
   });
 });

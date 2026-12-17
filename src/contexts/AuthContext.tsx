@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
 
 import { supabase } from '../lib/supabaseClient';
+import { clearGuardianAcademicCache } from '../lib/studentAcademicCache';
 import {
   isDatabaseRole,
   isPlatformRole,
@@ -413,7 +414,8 @@ export function AuthProvider({
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') clearGuardianAcademicCache();
       const timerId = window.setTimeout(() => {
         authEventTimers.delete(timerId);
         void synchronizeSession(session?.user ?? null);
@@ -525,6 +527,8 @@ export function AuthProvider({
       setLoading(false);
       throw error;
     }
+
+    clearGuardianAcademicCache();
 
     profileRequestRef.current = null;
     setUserState(null);
