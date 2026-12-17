@@ -546,7 +546,7 @@ describe('useResolvedBranding', () => {
 
     expect(result.logoUrl).toBe(staleBranding.logoUrl);
     expect(result.faviconUrl).toBe(staleBranding.faviconUrl);
-    expect(result.loginBackgroundUrl).toBe(staleBranding.loginBackgroundUrl);
+    expect(result.loginBackgroundUrl).toBeNull();
   });
 
   it('preserva o favicon institucional quando a imagem e retangular', async () => {
