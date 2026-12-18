@@ -51,6 +51,13 @@ export async function listReportCardNotices(): Promise<Pick<ReportCardRelease, '
   return data ?? [];
 }
 
+export async function getReleasedReportCardSnapshot(id: string): Promise<ReleaseSnapshot> {
+  const { data, error } = await supabase.from('report_card_releases')
+    .select('snapshot').eq('id', id).eq('active', true).single();
+  if (error || !data) throw error ?? new Error('Boletim indisponível.');
+  return data.snapshot as ReleaseSnapshot;
+}
+
 export async function downloadReportCard(snapshot: ReleaseSnapshot): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF();

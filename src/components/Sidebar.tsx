@@ -127,7 +127,7 @@ const roleNavigationGroupDefinitions: Partial<
       id: 'student-school-life',
       label: 'Vida escolar',
       icon: ClipboardCheck,
-      itemIds: ['student-timetable', 'student-calendar', 'student-subjects', 'student-attendance', 'student-grades', 'student-report-card'],
+      itemIds: ['student-timetable', 'student-calendar', 'student-subjects', 'student-attendance', 'student-grades'],
     },
     {
       id: 'student-learning',
@@ -161,7 +161,7 @@ const roleNavigationGroupDefinitions: Partial<
       id: 'guardian-school-life',
       label: 'Acompanhamento escolar',
       icon: UsersRound,
-      itemIds: ['guardian-attendance', 'guardian-grades', 'guardian-report-card'],
+      itemIds: ['guardian-attendance', 'guardian-grades'],
     },
   ],
 };
@@ -385,16 +385,6 @@ const baseNavigationItems: readonly SidebarNavigationItem[] = [
     exactActivePath: true,
   },
   {
-    id: 'student-report-card',
-    label: 'Boletim',
-    path: '/student/report-card',
-    section: 'personal',
-    icon: FileCheck2,
-    roles: ['student'],
-    activePaths: ['/student/report-card'],
-    exactActivePath: true,
-  },
-  {
     id: 'learning-materials',
     label: 'Materiais e avisos',
     path: '/dashboard/materials',
@@ -458,7 +448,6 @@ const baseNavigationItems: readonly SidebarNavigationItem[] = [
   { id: 'student-live-quiz', label: 'Jogos ao Vivo', path: '/student/live-quiz', section: 'personal', icon: Radio, roles: ['student'], activePaths: ['/student/live-quiz'] },
   { id: 'guardian-attendance', label: 'Frequência dos dependentes', path: '/guardian/attendance', section: 'personal', icon: ClipboardCheck, roles: ['parent'], activePaths: ['/guardian/attendance'], exactActivePath: true },
   { id: 'guardian-grades', label: 'Notas dos dependentes', path: '/guardian/grades', section: 'personal', icon: BadgeCheck, roles: ['parent'], activePaths: ['/guardian/grades'], exactActivePath: true },
-  { id: 'guardian-report-card', label: 'Boletim dos dependentes', path: '/guardian/report-card', section: 'personal', icon: FileCheck2, roles: ['parent'], activePaths: ['/guardian/report-card'], exactActivePath: true },
   { id: 'teacher-pedagogical-center', label: 'Desempenho', path: '/teacher/pedagogical-center', section: 'personal', icon: GraduationCap, roles: ['teacher'], activePaths: ['/teacher/pedagogical-center'] },
   { id: 'teacher-classroom', label: 'Sala de Aula', path: '/teacher/classroom', section: 'personal', icon: BookOpenCheck, roles: ['teacher'], activePaths: ['/teacher/classroom'] },
   { id: 'teacher-live-quiz', label: 'Tec Quiz Live', path: '/teacher/classroom/live-quiz', section: 'personal', icon: Radio, roles: ['teacher'], activePaths: ['/teacher/classroom/live-quiz'] },

@@ -43,7 +43,7 @@ export default function DashboardAnnouncements({
         </h2>
       </div>
 
-      <ReportCardNotices role={role} />
+      <ReportCardNotices />
 
       {pendingItems.length > 0 && (
         <article role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900 shadow-sm">

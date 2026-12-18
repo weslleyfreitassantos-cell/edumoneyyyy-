@@ -655,13 +655,7 @@ function AppRoutes() {
         />
         <Route
           path="/student/report-card"
-          element={
-            <ProtectedRoute allowedRoles={['STUDENT']}>
-              <AuthenticatedRouteContent>
-                <StudentDashboard />
-              </AuthenticatedRouteContent>
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/dashboard" replace />}
         />
         <Route
           path="/student/calendar"
@@ -695,13 +689,7 @@ function AppRoutes() {
         />
         <Route
           path="/guardian/report-card"
-          element={
-            <ProtectedRoute allowedRoles={['GUARDIAN']}>
-              <AuthenticatedRouteContent>
-                <ParentDashboard />
-              </AuthenticatedRouteContent>
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/dashboard" replace />}
         />
         <Route
           path="/dashboard/attendance"

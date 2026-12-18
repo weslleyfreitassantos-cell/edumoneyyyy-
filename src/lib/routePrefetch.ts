@@ -100,14 +100,6 @@ async function prefetchStudentAcademicRoute(
     return;
   }
 
-  await prefetchQuery(queryClient, {
-    queryKey: ['academic-closing', 'report-card', institutionId, studentId],
-    queryFn: async () => {
-      const { reportCardService } = await import('../services/reportCardService');
-      return reportCardService.getStudentReportCard(institutionId, studentId);
-    },
-    staleTime: ROUTE_STALE_TIME,
-  });
 }
 
 export async function prefetchStudentAcademicRoutes(
@@ -129,7 +121,6 @@ export async function prefetchStudentAcademicRoutes(
     import('../components/StudentAcademicResultsPage'),
     import('../components/attendance/StudentAttendanceSummaryPanel'),
     import('../components/grades/StudentGradesPanel'),
-    import('../components/academic/StudentReportCard'),
     prefetchQuery(queryClient, {
       queryKey: ['attendance', 'student-summary', institutionId, studentId],
       queryFn: async () => {
@@ -143,14 +134,6 @@ export async function prefetchStudentAcademicRoutes(
       queryFn: async () => {
         const { gradeService } = await import('../services/gradeService');
         return gradeService.getStudentGradeSummary(institutionId, studentId);
-      },
-      staleTime: ROUTE_STALE_TIME,
-    }),
-    prefetchQuery(queryClient, {
-      queryKey: ['academic-closing', 'report-card', institutionId, studentId],
-      queryFn: async () => {
-        const { reportCardService } = await import('../services/reportCardService');
-        return reportCardService.getStudentReportCard(institutionId, studentId);
       },
       staleTime: ROUTE_STALE_TIME,
     }),
@@ -311,7 +294,7 @@ async function runPrefetch({
 }: PrefetchInput): Promise<void> {
   if (
     role === 'student' &&
-    ['/student/attendance', '/student/grades', '/student/report-card'].includes(path)
+    ['/student/attendance', '/student/grades'].includes(path)
   ) {
     await prefetchStudentAcademicRoute(path, queryClient, institutionId!, profileId!);
     return;
