@@ -249,11 +249,11 @@ export default function ParentDashboard() {
       : [],
     [academicSection, academicQuery.data],
   );
-  useGuardianAcademicPrefetch(institutionQuery.data ?? undefined, academicStudentIds);
   const selectedAcademicStudent =
     academicStudents.find((item) => item.student.student.id === selectedStudentId) ??
     academicStudents.find((item) => item.is_primary) ??
     academicStudents[0] ?? null;
+  useGuardianAcademicPrefetch(institutionQuery.data ?? undefined, academicStudentIds, selectedAcademicStudent?.student.student.id);
 
   const selectedStudent = useMemo(() => {
     if (students.length === 0) {
