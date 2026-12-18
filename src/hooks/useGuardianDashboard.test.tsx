@@ -9,18 +9,18 @@ vi.mock('../services/guardianDashboardService', () => ({ guardianDashboardServic
 vi.mock('../services/gradeService', () => ({ gradeService: {
   getStudentGradeSummary: vi.fn(async (_institution: string, id: string) => ({ id })),
 } }));
-vi.mock('../services/reportCardService', () => ({ reportCardService: {
-  getGuardianReportCards: vi.fn(async (_institution: string, ids: string[]) => ids.map((studentId) => ({ studentId }))),
+vi.mock('../services/attendanceService', () => ({ attendanceService: {
+  getStudentAttendanceSummary: vi.fn(async (_institution: string, studentId: string) => ({ studentId })),
 } }));
 
-it('prefetches separate grades and reports for both authorized dependents', async () => {
+it('prefetches separate grades and attendance for both authorized dependents', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   renderHook(() => useGuardianAcademicPrefetch('school', ['one', 'two']), { wrapper });
   await waitFor(() => {
     for (const id of ['one', 'two']) {
       expect(client.getQueryData(['grades', 'student-summary', 'school', id])).toEqual({ id });
-      expect(client.getQueryData(['academic-closing', 'guardian-report-cards', 'school', id])).toEqual([{ studentId: id }]);
+      expect(client.getQueryData(['attendance', 'student-summary', 'school', id])).toEqual({ studentId: id });
     }
   });
 });

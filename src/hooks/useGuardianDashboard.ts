@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { gradeService } from '../services/gradeService';
-import { reportCardService } from '../services/reportCardService';
+import { attendanceService } from '../services/attendanceService';
+import { attendanceKeys } from './useAttendance';
+import { gradeKeys } from './useGrades';
 
 import {
   guardianDashboardService,
@@ -72,24 +74,29 @@ export function useGuardianAcademicContexts(
   });
 }
 
-export function useGuardianAcademicPrefetch(institutionId: string | undefined, studentIds: string[]) {
+export function useGuardianAcademicPrefetch(institutionId: string | undefined, studentIds: string[], selectedStudentId?: string) {
   const client = useQueryClient();
   useEffect(() => {
     if (!institutionId || !studentIds.length) return;
     let active = true;
+    const ordered = [...new Set(studentIds)];
+    if (selectedStudentId && ordered.includes(selectedStudentId)) {
+      ordered.splice(ordered.indexOf(selectedStudentId), 1);
+      ordered.unshift(selectedStudentId);
+    }
     let next = 0;
     const worker = async () => {
-      while (active && next < studentIds.length) {
-        const studentId = studentIds[next++];
+      while (active && next < ordered.length) {
+        const studentId = ordered[next++];
         await Promise.all([
           client.prefetchQuery({
-            queryKey: ['grades', 'student-summary', institutionId, studentId],
+            queryKey: gradeKeys.studentSummary(institutionId, studentId),
             queryFn: () => gradeService.getStudentGradeSummary(institutionId, studentId),
             staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
           }),
           client.prefetchQuery({
-            queryKey: ['academic-closing', 'guardian-report-cards', institutionId, studentId],
-            queryFn: () => reportCardService.getGuardianReportCards(institutionId, [studentId]),
+            queryKey: attendanceKeys.studentSummary(institutionId, studentId),
+            queryFn: () => attendanceService.getStudentAttendanceSummary(institutionId, studentId),
             staleTime: GUARDIAN_DASHBOARD_STALE_TIME,
           }),
         ]);
@@ -97,5 +104,5 @@ export function useGuardianAcademicPrefetch(institutionId: string | undefined, s
     };
     void Promise.all([worker(), worker()]);
     return () => { active = false; };
-  }, [client, institutionId, studentIds]);
+  }, [client, institutionId, studentIds, selectedStudentId]);
 }

@@ -992,9 +992,9 @@ describe('sidebar navigation helpers', () => {
         'library',
         'student-attendance',
         'student-grades',
-        'student-report-card',
       ]),
     );
+    expect(studentItems.map((item) => item.id)).not.toContain('student-report-card');
 
     const teacherItems = getSidebarNavigationItems({
       profile: {
@@ -1055,9 +1055,9 @@ describe('sidebar navigation helpers', () => {
       expect.arrayContaining([
         'guardian-attendance',
         'guardian-grades',
-        'guardian-report-card',
       ]),
     );
+    expect(parentItems.map((item) => item.id)).not.toContain('guardian-report-card');
     expect(parentItems.map((item) => item.id)).not.toContain('student-grades');
 
     const studentItems = getSidebarNavigationItems({
