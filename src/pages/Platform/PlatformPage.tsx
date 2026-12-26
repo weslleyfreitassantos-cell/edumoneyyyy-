@@ -63,6 +63,7 @@ import {
 import { BrandingEditor } from '../../components/branding/BrandingEditor';
 import { ActionGroup } from '../../components/ActionGroup';
 import { PlatformDomainRequestsSection } from '../../components/branding/DomainManagement';
+import McpSettingsPanel from '../../components/platform/McpSettingsPanel';
 
 interface AccountFormState {
   adminFullName: string;
@@ -1630,6 +1631,8 @@ export default function PlatformPage() {
             }
           />
         )}
+
+        {isSuperAdmin && <McpSettingsPanel />}
 
         <form
           onSubmit={handleCreate}
