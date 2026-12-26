@@ -10,10 +10,11 @@ export default function McpSettingsPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => { try { setConnections(await mcpService.listTokens()); } catch { setError('Não foi possível carregar as conexões MCP.'); } finally { setLoading(false); } };
+  const describeError = (error: unknown, fallback: string) => error instanceof Error && error.message ? `${fallback} (${error.message})` : fallback;
+  const load = async () => { try { setConnections(await mcpService.listTokens()); } catch (error) { setError(describeError(error, 'Não foi possível carregar as conexões MCP.')); } finally { setLoading(false); } };
   useEffect(() => { void load(); }, []);
-  const create = async () => { setBusy(true); setError(null); try { const result = await mcpService.createToken(); setToken(result.token); setEndpoint(result.endpoint); await load(); } catch { setError('Não foi possível gerar o token MCP.'); } finally { setBusy(false); } };
-  const revoke = async (id: string) => { setBusy(true); try { await mcpService.revokeToken(id); await load(); } catch { setError('Não foi possível revogar o token.'); } finally { setBusy(false); } };
+  const create = async () => { setBusy(true); setError(null); try { const result = await mcpService.createToken(); setToken(result.token); setEndpoint(result.endpoint); await load(); } catch (error) { setError(describeError(error, 'Não foi possível gerar o token MCP.')); } finally { setBusy(false); } };
+  const revoke = async (id: string) => { setBusy(true); try { await mcpService.revokeToken(id); await load(); } catch (error) { setError(describeError(error, 'Não foi possível revogar o token.')); } finally { setBusy(false); } };
   const copy = async (value: string) => { await navigator.clipboard.writeText(value); };
 
   return <section className="rounded-2xl border border-[#c5c5d3]/60 bg-white p-5 shadow-sm" aria-labelledby="mcp-settings-title">
