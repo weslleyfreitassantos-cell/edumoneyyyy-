@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   ChevronDown,
+  KeyRound,
   LogOut,
   Menu,
   Moon,
@@ -13,6 +14,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import AccountSettingsModal from './AccountSettingsModal';
 import type { ThemePreference } from '../contexts/ThemeContext';
@@ -64,6 +66,7 @@ export default function Header({
   onToggleTheme,
   mobileMenuButtonRef,
 }: HeaderProps) {
+  const navigate = useNavigate();
   const [isUserMenuOpen, setIsUserMenuOpen] =
     useState(false);
   const [isAccountModalOpen, setIsAccountModalOpen] =
@@ -295,6 +298,19 @@ export default function Header({
               </div>
 
               <div className="p-2">
+                {currentUser.role === 'super_admin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      navigate('/platform?section=mcp');
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-bold text-[#181c20] outline-none transition-colors hover:bg-[#eef3ff] focus-visible:ring-2 focus-visible:ring-[#005bbf]"
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    Configuração MCP
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={openAccountSettings}

@@ -65,17 +65,17 @@ async function management(request: Request, body: Json, actorId: string): Promis
       name: typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 80) : "Muse",
       token_hash: await hashToken(token), scopes: [...scopes], created_by: actorId, expires_at: expiresAt,
     }).select("id, name, scopes, expires_at, created_at").single();
-    if (error) return response({ success: false, code: "TOKEN_CREATE_FAILED" }, 500);
+    if (error) return response({ success: false, code: "TOKEN_CREATE_FAILED", message: error.message }, 500);
     await admin.from("super_admin_mcp_audit_events").insert({ actor_profile_id: actorId, action: "TOKEN_CREATED", connection_id: data.id });
     return response({ success: true, connection: data, token, endpoint: `${url}/functions/v1/mcp-server` });
   }
   if (action === "list_tokens") {
     const { data, error } = await admin.from("super_admin_mcp_connections").select("id, name, scopes, created_at, expires_at, last_used_at, revoked_at").eq("created_by", actorId).order("created_at", { ascending: false });
-    return error ? response({ success: false, code: "TOKEN_LIST_FAILED" }, 500) : response({ success: true, connections: data ?? [] });
+    return error ? response({ success: false, code: "TOKEN_LIST_FAILED", message: error.message }, 500) : response({ success: true, connections: data ?? [] });
   }
   if (action === "revoke_token" && typeof body.connectionId === "string") {
     const { error } = await admin.from("super_admin_mcp_connections").update({ revoked_at: new Date().toISOString() }).eq("id", body.connectionId).eq("created_by", actorId);
-    return error ? response({ success: false, code: "TOKEN_REVOKE_FAILED" }, 500) : response({ success: true });
+    return error ? response({ success: false, code: "TOKEN_REVOKE_FAILED", message: error.message }, 500) : response({ success: true });
   }
   return response({ success: false, code: "INVALID_ACTION" }, 400);
 }
