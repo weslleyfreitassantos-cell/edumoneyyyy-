@@ -1,11 +1,16 @@
-import "@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
 const url = Deno.env.get("SUPABASE_URL");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 if (!url || !serviceRoleKey) throw new Error("MCP server is not configured.");
 const admin = createClient(url, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+const publicUrl = (Deno.env.get("MCP_PUBLIC_URL") ?? "https://api-edu-vps.grupotec.dev.br").replace(/\/$/, "");
+const corsHeaders = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+  "access-control-allow-methods": "POST, OPTIONS",
+};
 
 const scopes = [
   "institutions:read",
@@ -18,7 +23,7 @@ const scopes = [
 function response(body: Json, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { ...corsHeaders, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
@@ -47,11 +52,15 @@ async function requireSuperAdmin(request: Request): Promise<string> {
 }
 
 async function authenticateMcpToken(token: string) {
+  if (!/^mcp_[a-zA-Z0-9]+$/.test(token)) throw new Error("MCP_TOKEN_INVALID");
   const tokenHash = await hashToken(token);
   const { data, error } = await admin.from("super_admin_mcp_connections")
     .select("id, created_by, scopes, expires_at, revoked_at")
     .eq("token_hash", tokenHash).maybeSingle();
   if (error || !data || data.revoked_at || new Date(data.expires_at).getTime() <= Date.now()) throw new Error("MCP_TOKEN_INVALID");
+  const { data: profile, error: profileError } = await admin.from("profiles")
+    .select("platform_role, active").eq("id", data.created_by).maybeSingle();
+  if (profileError || profile?.active !== true || profile.platform_role !== "SUPER_ADMIN") throw new Error("MCP_TOKEN_INVALID");
   await admin.from("super_admin_mcp_connections").update({ last_used_at: new Date().toISOString() }).eq("id", data.id);
   return data;
 }
@@ -67,7 +76,7 @@ async function management(request: Request, body: Json, actorId: string): Promis
     }).select("id, name, scopes, expires_at, created_at").single();
     if (error) return response({ success: false, code: "TOKEN_CREATE_FAILED", message: error.message }, 500);
     await admin.from("super_admin_mcp_audit_events").insert({ actor_profile_id: actorId, action: "TOKEN_CREATED", connection_id: data.id });
-    return response({ success: true, connection: data, token, endpoint: `${url}/functions/v1/mcp-server` });
+    return response({ success: true, connection: data, token, endpoint: `${publicUrl}/functions/v1/mcp-server` });
   }
   if (action === "list_tokens") {
     const { data, error } = await admin.from("super_admin_mcp_connections").select("id, name, scopes, created_at, expires_at, last_used_at, revoked_at").eq("created_by", actorId).order("created_at", { ascending: false });
@@ -93,6 +102,9 @@ async function mcp(request: Request, token: string, body: Json): Promise<Respons
     const name = params.name;
     if (name === "list_connection_scopes") return response({ jsonrpc: "2.0", id: body.id ?? null, result: { content: [{ type: "text", text: JSON.stringify(connection.scopes) }] } });
     if (name === "list_institutions") {
+      if (!Array.isArray(connection.scopes) || !connection.scopes.includes("institutions:read")) {
+        return response({ jsonrpc: "2.0", id: body.id ?? null, error: { code: -32603, message: "Escopo não permitido." } }, 403);
+      }
       const { data, error } = await admin.from("institutions").select("id, name, slug, active").order("name");
       if (error) return response({ jsonrpc: "2.0", id: body.id ?? null, error: { code: -32000, message: "Não foi possível consultar instituições." } }, 500);
       await admin.from("super_admin_mcp_audit_events").insert({ connection_id: connection.id, actor_profile_id: connection.created_by, action: "TOOL_CALL", tool_name: "list_institutions" });
@@ -104,6 +116,7 @@ async function mcp(request: Request, token: string, body: Json): Promise<Respons
 }
 
 export default { async fetch(request: Request): Promise<Response> {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (request.method !== "POST") return response({ success: false, code: "METHOD_NOT_ALLOWED" }, 405);
   let body: Json; try { body = await request.json(); } catch { return response({ success: false, code: "INVALID_JSON" }, 400); }
   try {
